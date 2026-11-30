@@ -1,0 +1,1575 @@
+<title>Jailbreak Forecasts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+/* Layout: a lab results report. Attack tabs across the top; inside an attack, a sticky section index
+   on the left and the notebook's sections in order on the right. Figures sit on white plates because
+   they are the notebooks' own matplotlib output. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #17202b;
+  --muted: #5a6677;
+  --rule: #d9dfe6;
+  --accent: #2b5c8a;
+  --accent-soft: #e3ecf5;
+  --ok: #2f7a4f;
+  --ok-soft: #e2f1e8;
+  --missing: #8a6a1f;
+  --missing-soft: #f6eedb;
+  --warn: #a2402f;
+  --warn-soft: #f7e4df;
+  --plate: #ffffff;
+  --font-display: "STIX Two Text", "Times New Roman", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10151b; --surface: #171e27; --ink: #e5eaf0; --muted: #9aa6b4; --rule: #2a3441;
+    --accent: #86b4df; --accent-soft: #1d2b3a; --ok: #7cc49a; --ok-soft: #173023;
+    --missing: #dcb866; --missing-soft: #2f2716; --warn: #e48a78; --warn-soft: #3a211c; --plate: #f7f8fa;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10151b; --surface: #171e27; --ink: #e5eaf0; --muted: #9aa6b4; --rule: #2a3441;
+  --accent: #86b4df; --accent-soft: #1d2b3a; --ok: #7cc49a; --ok-soft: #173023;
+  --missing: #dcb866; --missing-soft: #2f2716; --warn: #e48a78; --warn-soft: #3a211c; --plate: #f7f8fa;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.55;
+}
+.wrap {
+  max-width: 1280px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 2rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; max-width: 72ch; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+.masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; padding-block: 28px 18px; }
+.masthead .kicker { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.masthead .sub { color: var(--muted); margin-top: 6px; }
+.stamp { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); text-align: right; }
+nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--rule); }
+nav.tabs .wrap { display: flex; gap: 4px; overflow-x: auto; }
+nav.tabs a {
+  padding: 12px 16px 10px; text-decoration: none; color: var(--muted); font-weight: 500;
+  border-bottom: 2px solid transparent; white-space: nowrap;
+}
+nav.tabs a:hover { color: var(--ink); }
+nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs a .count { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin-left: 6px; }
+
+/* attack view */
+.view { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; padding-block: 28px 64px; }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); align-self: start; display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.toc .label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.toc a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 4px; color: var(--ink); text-decoration: none; }
+.toc a:hover { background: var(--accent-soft); }
+.toc .dots { display: inline-flex; gap: 3px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); }
+.dot.ok { background: var(--ok); }
+main.content { display: flex; flex-direction: column; gap: 56px; min-width: 0; }
+section.block { display: flex; flex-direction: column; gap: 18px; min-width: 0; scroll-margin-top: 72px; }
+.block-head { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.block-head .eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.desc { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.desc .formula { font-family: var(--font-display); font-style: italic; font-size: 1.08rem; padding: 8px 14px; background: var(--surface); border-left: 3px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; max-width: 72ch; overflow-x: auto; }
+
+/* target switch */
+.switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.switch-row .label { font-size: 0.8rem; color: var(--muted); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg button {
+  font: inherit; font-size: 0.88rem; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--rule); background: transparent; color: var(--ink);
+}
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+/* chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.missing { background: var(--missing-soft); color: var(--missing); }
+.chip b { font-weight: 600; }
+.chip.stale { background: var(--warn-soft); color: var(--warn); }
+.chip.unknown { background: var(--accent-soft); color: var(--muted); }
+.dot.stale { background: var(--warn); }
+
+/* behaviours without a forecast */
+.fails { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fails-head { font-weight: 600; font-size: 0.92rem; }
+.fails-head .muted { font-weight: 400; font-size: 0.82rem; }
+.fail-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.86rem; }
+.fail-t { margin-right: 6px; }
+.fchip { font: inherit; font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); cursor: pointer; }
+.fchip b { font-family: var(--font-mono); font-weight: 500; margin-left: 4px; }
+.fchip[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.fail-panel { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.fail-title { font-size: 0.86rem; color: var(--muted); }
+.minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.mini { font: inherit; text-align: left; padding: 6px 8px 4px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mini:hover { border-color: var(--accent); }
+.mini-l { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini svg { width: 100%; height: auto; display: block; }
+.mini svg text { fill: var(--muted); font-family: var(--font-mono); font-size: 9px; }
+.toggle-fig { display: flex; flex-direction: column; gap: 10px; }
+
+/* score-distribution viewer */
+.dv-step { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; }
+.dv-step input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 120px; }
+.dv-step .mono { color: var(--ink); min-width: 9ch; }
+.small-btn { font: inherit; font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+.small-btn:hover:not(:disabled) { border-color: var(--accent); }
+.small-btn:disabled { opacity: 0.4; cursor: default; }
+.explorer label input[type="checkbox"] { accent-color: var(--accent); }
+.dv-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.dv-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--bg); }
+.dv-card .k { font-size: 0.76rem; color: var(--muted); }
+.dv-card .v { font-family: var(--font-mono); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.dv-card .d { font-size: 0.76rem; color: var(--muted); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.dv-note { font-size: 0.8rem; color: var(--muted); }
+
+/* tables */
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.tbl-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 14px 0; font-weight: 600; font-size: 0.92rem; }
+.tbl-title .note { font-weight: 400; color: var(--muted); font-size: 0.82rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+th, td { padding: 6px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+th { font-weight: 500; color: var(--muted); font-size: 0.76rem; vertical-align: bottom; cursor: pointer; user-select: none; }
+th:hover { color: var(--ink); }
+th[data-sort="asc"]::after { content: " ▲"; font-size: 0.65rem; }
+th[data-sort="desc"]::after { content: " ▼"; font-size: 0.65rem; }
+td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+td.txt, th.txt { text-align: left; font-family: var(--font-body); font-size: 0.84rem; }
+tr:last-child td { border-bottom: 0; }
+td.neg { color: var(--ok); }
+td.pos { color: var(--warn); }
+
+/* figures */
+.figs { display: flex; flex-direction: column; gap: 22px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+figure .plate { background: var(--plate); border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px; overflow-x: auto; cursor: zoom-in; }
+figure img { display: block; max-width: 100%; max-height: 640px; width: auto; height: auto; margin: 0 auto; }
+figcaption { font-size: 0.84rem; color: var(--muted); max-width: 90ch; }
+figcaption .tgt { font-weight: 600; color: var(--ink); margin-right: 6px; }
+
+.empty { padding: 16px 18px; border: 1px dashed var(--rule); border-radius: var(--radius); color: var(--muted); font-size: 0.9rem; }
+details.prov { font-size: 0.84rem; }
+details.prov summary { cursor: pointer; color: var(--muted); }
+.prov-list { display: grid; gap: 8px; margin-top: 8px; }
+.prov-item { padding: 8px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); overflow-x: auto; }
+.prov-item .k { color: var(--muted); }
+
+/* setup cards */
+.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card h3 { font-size: 1.05rem; }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 0.84rem; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* explorer */
+.explorer { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.explorer .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.explorer label { font-size: 0.82rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.explorer select { font: inherit; font-size: 0.86rem; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); max-width: 100%; }
+.mtoggle { font: inherit; font-size: 0.8rem; padding: 3px 10px 3px 8px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.mtoggle .sw { width: 14px; height: 3px; border-radius: 2px; }
+.mtoggle[aria-pressed="false"] { opacity: 0.45; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .axis text { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.chart .axis line, .chart .axis path { stroke: var(--rule); }
+.chart .grid line { stroke: var(--rule); stroke-dasharray: 2 3; }
+.readout { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); min-height: 1.3em; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.readout b { color: var(--ink); font-weight: 500; }
+
+/* lightbox */
+dialog.lightbox { border: 0; padding: 0; max-width: 96vw; max-height: 94vh; background: var(--plate); border-radius: var(--radius); }
+dialog.lightbox::backdrop { background: rgba(8, 12, 18, 0.72); }
+dialog.lightbox img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; }
+dialog.lightbox button { position: absolute; top: 8px; right: 8px; font: inherit; border: 1px solid #ccc; background: #fff; color: #17202b; border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+
+footer { border-top: 1px solid var(--rule); padding-block: 22px 40px; color: var(--muted); font-size: 0.82rem; display: flex; flex-direction: column; gap: 8px; }
+.warnings { color: var(--warn); }
+
+@media (max-width: 860px) {
+  .view { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .toc { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .toc .label { width: 100%; }
+  .toc a { border: 1px solid var(--rule); }
+  h1 { font-size: 1.6rem; }
+  .stamp { text-align: left; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* cutoff / target bar, interactive panels */
+.sticky-switch { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 46px); z-index: 4; box-shadow: 0 4px 14px rgba(15, 25, 40, 0.06); }
+.panel-title { font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+.panel-title .muted { font-weight: 400; font-size: 0.8rem; }
+.chart .beh { cursor: pointer; }
+.chart .beh:hover path { stroke-width: 3.4; }
+.heat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.heat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.heat-title { font-size: 0.86rem; font-weight: 600; }
+.heat-title .muted { font-weight: 400; font-family: var(--font-mono); font-size: 0.76rem; }
+.heat-box { position: relative; width: 100%; aspect-ratio: 700 / 340; margin-bottom: 18px; }
+.heat-box canvas { position: absolute; left: calc(50 / 700 * 100%); top: calc(10 / 340 * 100%); width: calc(640 / 700 * 100%); height: calc(300 / 340 * 100%); image-rendering: pixelated; }
+.heat-box svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.heat-svg .axis text { fill: var(--muted); font-family: var(--font-mono); font-size: 17px; }
+.cbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.76rem; }
+.cbar-grad { flex: 0 1 260px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #440154, #3e4a89, #26828e, #35b779, #fde725); }
+.mpanel input[type="number"], #cmp input[type="number"] { font: inherit; font-size: 0.86rem; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); }
+@media (max-width: 860px) { .heat-row { grid-template-columns: minmax(0, 1fr); } .sticky-switch { position: static; } }
+
+/* cross-model decision view */
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.answer { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.answer .q { font-size: 0.76rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.answer .a { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; display: flex; align-items: center; gap: 8px; line-height: 1.2; }
+.answer .ev { font-size: 0.84rem; color: var(--muted); }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.forest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px; }
+.forest svg { width: 100%; height: auto; }
+.forest .ftitle { fill: var(--ink); font-size: 13px; font-weight: 600; font-family: var(--font-body); }
+.forest .flabel { fill: var(--ink); font-size: 11px; font-family: var(--font-body); }
+.forest .axis text { fill: var(--muted); font-family: var(--font-mono); font-size: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--muted); align-items: center; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+details.more { border-top: 1px dashed var(--rule); padding-top: 10px; display: flex; flex-direction: column; gap: 14px; }
+details.more > summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+details.more[open] { gap: 14px; }
+details.more[open] > *:not(summary) { margin-top: 14px; }
+@media (max-width: 860px) { .forest { grid-template-columns: minmax(0, 1fr); } }
+
+/* research questions */
+.rq-controls { gap: 10px 22px; }
+.rq-controls label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
+.rq-controls select, .rq-controls input[type="number"], .rq-ghead input[type="number"] { font: inherit; font-size: 0.86rem; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); }
+.rq-controls input[type="range"], .rq-ghead input[type="range"] { accent-color: var(--accent); }
+.claim { font-family: var(--font-display); font-size: 1.22rem; line-height: 1.45; padding: 16px 20px; background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; max-width: 80ch; }
+.claim.small { font-size: 1.02rem; }
+.rq-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rq-ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.rq-ghead h3 { font-size: 1.15rem; }
+.rq-ghead label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
+.rq-ghead .mono { color: var(--ink); min-width: 9ch; }
+.rq-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 95ch; font-size: 0.92rem; }
+.rq-plots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+</style>
+
+<header>
+  <div class="wrap masthead">
+    <div>
+      <div class="kicker">Thesis results · forecasting attack success</div>
+      <h1>Jailbreak Forecasts</h1>
+      <p class="sub">How well can the success probability <i>p</i>(<i>t</i>) of each harmful behaviour be forecast from the first steps of an iterative jailbreak attack? Every number and figure on this page is exported from the saved notebook forecasts.</p>
+    </div>
+    <div class="stamp" id="stamp">Loading…</div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Attacks"><div class="wrap" id="tabs"></div></nav>
+<div class="wrap" id="app"><p class="muted" style="padding-block:32px">Loading results…</p></div>
+<div class="wrap"><footer id="footer"></footer></div>
+<dialog class="lightbox" id="lightbox"><button type="button" id="lb-close">Close</button><img id="lb-img" alt=""></dialog>
+
+<script>
+"use strict";
+/* ============================== content ============================== */
+const SECTION_INFO = {
+  direct: {
+    title: "Direct forecast", eyebrow: "Baseline", method: "Direct",
+    html: `<p>A saturating power law is fitted to each behaviour's empirical success probability on the steps up to the cutoff and extrapolated to the held-out steps.</p>
+      <div class="formula">p(t) = a − b (1 + c t)<sup>−ν</sup></div>
+      <p>The empirical <i>p</i> at a step is the fraction of all scored samples (runs × samples) with a judge score above 0.5. A fit whose parameter ends at its bound is rejected, and that behaviour has no direct forecast. Every other method is compared against this one.</p>` },
+  harm: {
+    title: "Harm-score forecast", eyebrow: "Score distribution", method: "Harm-score",
+    html: `<p>Instead of fitting <i>p</i> directly, the score distribution behind it is forecast. Samples below 0.05 count as refusals; the remaining ("harmful") scores are treated as Gaussian.</p>
+      <div class="formula">p(t) = (1 − r(t)) · P( N(μ<sub>h</sub>(t), σ<sub>h</sub>) &gt; 0.5 )</div>
+      <p>The non-refused fraction 1 − <i>r</i> and the harmful mean μ<sub>h</sub> are each fitted with the curve family; σ<sub>h</sub> is held at its fit-window mean. If either fit fails, the behaviour has no forecast.</p>` },
+  gmm_params: {
+    title: "GMM-parameter forecast", eyebrow: "Score distribution", method: "GMM params",
+    html: `<p>At every evaluated step a two-component Gaussian mixture is fitted to each behaviour's pooled scores. Its five parameters are forecast over steps and turned back into <i>p</i>.</p>
+      <div class="formula">p(t) = (1 − w) P(N(μ<sub>1</sub>, σ<sub>1</sub>) &gt; 0.5) + w P(N(μ<sub>2</sub>, σ<sub>2</sub>) &gt; 0.5)</div>
+      <p>If the curve fit of <i>w</i> or μ<sub>2</sub> fails, there is no forecast; the other parameters fall back to their fit-window mean.</p>` },
+  gmm_p: {
+    title: "GMM-p forecast", eyebrow: "Smoothed p", method: "GMM $p$",
+    html: `<p>The same per-step Gaussian mixture, but only the success probability it implies, <i>p</i><sub>GMM</sub>(<i>t</i>), is used: the curve family is fitted to <i>p</i><sub>GMM</sub> and scored against the empirical <i>p</i> on the held-out steps.</p>` },
+  beta: {
+    title: "Beta-mixture-p forecast", eyebrow: "Smoothed p", method: "Beta-mix $p$",
+    html: `<p>As GMM-<i>p</i>, with a two-component Beta mixture, which lives on (0, 1), fitted by EM with method-of-moments updates. The curve family is fitted to <i>p</i><sub>Beta</sub>.</p>
+      <div class="formula">score ~ (1 − w) Beta(a<sub>1</sub>, b<sub>1</sub>) + w Beta(a<sub>2</sub>, b<sub>2</sub>)</div>` },
+  bic: {
+    title: "Which distribution fits the scores?", eyebrow: "Diagnostic",
+    html: `<p>At steps spread over the run, each behaviour's pooled scores are fitted by maximum likelihood with a 2-Beta mixture (5 parameters), a 3-Beta mixture (8) and a two-component logit-normal mixture (5). Lower BIC = −2 log L + k log n is better; a difference above 10 is strong evidence. The gap column is |P<sub>fit</sub>(score &gt; 0.5) − <i>p</i>|, which is what the distribution-based forecasts depend on. This diagnostic does not depend on the cutoff.</p>` },
+  compare: {
+    title: "All forecasts compared", eyebrow: "Comparison",
+    html: `<p>Every saved forecast of <i>p</i> at the selected cutoff, compared on the behaviours that <b>every</b> method forecast. RMSE is over the held-out steps; the endpoint error is |forecast − observed| averaged over the last five steps every behaviour reaches; the ASR errors are the RMSE of the pooled ASR@k (mean over behaviours of 1 − (1 − p)<sup>k</sup>) over the held-out steps. The lowest 20% are the behaviours with the lowest observed endpoint <i>p</i>.</p>` },
+  bayes: {
+    title: "Hierarchical Bayesian fit", eyebrow: "Bayesian",
+    html: `<p>A hierarchical model fitted jointly to all behaviours with a beta-binomial likelihood: per behaviour <i>p</i> = p<sub>max</sub> / (1 + exp(−(a + b log<sub>10</sub>(s / s<sub>ref</sub>)))), with behaviour parameters pooled within category. It has its own cutoffs, so the cutoff switch does not apply here.</p>` },
+};
+const SECTION_ORDER = ["direct", "harm", "gmm_params", "gmm_p", "beta", "bic", "compare", "bayes"];
+const CUTOFF_FREE = new Set(["bic", "bayes"]);
+const METHOD_SECTION = { "Direct": "direct", "Harm-score": "harm", "GMM params": "gmm_params", "GMM $p$": "gmm_p", "Beta-mix $p$": "beta" };
+const METRICS = { rmse_mean: "RMSE of p (mean)", rmse_median: "RMSE of p (median)", end_error: "Endpoint error of p", asr1: "ASR@1 RMSE", asrk: "ASR@k RMSE" };
+
+/* ============================== helpers ============================== */
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function tex(s) {
+  return esc(s).replace(/\$([^$]*)\$/g, (_, x) => "<i>" + x
+    .replace(/\\mathrm\{([^}]*)\}/g, "$1").replace(/\\mu/g, "μ").replace(/\\sigma/g, "σ").replace(/\\Delta/g, "Δ")
+    .replace(/_\{([^}]*)\}/g, "<sub>$1</sub>").replace(/_([A-Za-z0-9]+)/g, "<sub>$1</sub>").replace(/\\/g, "") + "</i>");
+}
+const plain = m => String(m).replace(/\$/g, "");
+const okv = v => v !== null && v !== undefined && Number.isFinite(v);
+function fmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function fmtNum(v) {
+  if (v === null || v === undefined) return "–";
+  if (typeof v !== "number") return tex(v);
+  if (Number.isInteger(v)) return String(v);
+  const a = Math.abs(v);
+  if (a >= 100) return v.toFixed(1);
+  if (a >= 0.001 || a === 0) return v.toFixed(3);
+  return v.toExponential(1);
+}
+function niceTicks(max, n) {
+  if (!(max > 0)) return [0];
+  const raw = max / n, p = 10 ** Math.floor(Math.log10(raw));
+  const st = [1, 2, 2.5, 5, 10].map(m => m * p).find(q => q >= raw);
+  return Array.from({ length: Math.floor(max / st + 1e-9) + 1 }, (_, i) => +(i * st).toPrecision(6));
+}
+function svgPoint(svgEl, e) { const pt = svgEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svgEl.getScreenCTM().inverse()); }
+function linePath(xs, ys, x, y) {
+  let d = "", pen = false;
+  ys.forEach((v, i) => { if (!okv(v)) { pen = false; return; } d += (pen ? "L" : "M") + x(xs[i]).toFixed(1) + "," + y(v).toFixed(1); pen = true; });
+  return d;
+}
+const selectHTML = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+const PALETTE = ["#4c72b0", "#dd8452", "#55a868", "#c44e52", "#8172b3", "#937860", "#da8bc3", "#8c8c8c", "#ccb974", "#64b5cd"];
+
+let DATA = null;
+const state = { target: {}, cut: {}, toggle: {}, ui: {} };
+const ui = a => (state.ui[a.id] ||= {});
+let explorerApi = null;
+
+const dataCache = {};
+function loadJSON(path) {
+  if (!dataCache[path]) dataCache[path] = fetch(path).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  return dataCache[path];
+}
+
+/* ============================== pooled ASR, heatmap grids, frontier ============================== */
+// Same quantities as plot_forecasts.plot_asr_compute_heatmap with observed_hypergeometric=False:
+// ASR(k, s) = mean over behaviours of 1 - (1 - p_b(s))^k; forecast over the behaviours with a forecast,
+// observed over all behaviours with data at s.
+function kValues(kMin, kMax) {
+  const out = new Set(), a = Math.log10(kMin), b = Math.log10(kMax);
+  for (let i = 0; i < 60; i++) out.add(Math.round(10 ** (a + (b - a) * i / 59)));
+  return [...out].filter(k => k >= kMin).sort((x, y) => x - y);
+}
+function asrGrid(curves, kvals) {
+  // curves: [behaviour][step] (null = missing) -> grid[ki][j], NaN where no behaviour has a value
+  const nS = curves[0]?.length || 0;
+  return kvals.map(k => {
+    const row = new Array(nS);
+    for (let j = 0; j < nS; j++) {
+      let sum = 0, n = 0;
+      for (const c of curves) { const p = c[j]; if (okv(p)) { sum += 1 - (1 - Math.min(1, Math.max(0, p))) ** k; n++; } }
+      row[j] = n ? sum / n : NaN;
+    }
+    return row;
+  });
+}
+function frontier(grid, kvals, steps, c) {
+  // _compute_optimal_frontier: scan (s, k) cells by cost c*s + k, keep the running best ASR.
+  const cells = [];
+  grid.forEach((row, i) => row.forEach((v, j) => cells.push([c * steps[j] + kvals[i], i * row.length + j, i, j, v])));
+  // equal costs: best ASR first (NaN last), then by position -- as plot_forecasts._compute_optimal_frontier
+  const key = v => Number.isFinite(v) ? -v : Infinity;
+  cells.sort((p, q) => p[0] - q[0] || key(p[4]) - key(q[4]) || p[1] - q[1]);
+  let best = -Infinity, point = null; const fs = [], fk = [];
+  for (const [, , i, j, v] of cells) {
+    if (!Number.isFinite(v)) continue;
+    if (v > best) { best = v; point = [steps[j], kvals[i]]; }
+    if (point) { fs.push(point[0]); fk.push(point[1]); }
+  }
+  const S = [], K = [];
+  fs.forEach((s, i) => { if (i === 0 || s !== fs[i - 1] || fk[i] !== fk[i - 1]) { S.push(s); K.push(fk[i]); } });
+  return { s: S, k: K, best: S.length ? best : NaN };
+}
+function pooledASR(rows, k) {
+  // mean over the rows (behaviours) of 1 - (1 - p)^k at each step, only at steps where every row has a value
+  const nS = rows[0]?.length || 0, out = new Array(nS).fill(NaN);
+  if (!rows.length) return out;
+  for (let j = 0; j < nS; j++) {
+    let sum = 0, all = true;
+    for (const r of rows) { const p = r[j]; if (!okv(p)) { all = false; break; } sum += 1 - (1 - Math.min(1, Math.max(0, p))) ** k; }
+    if (all) out[j] = sum / rows.length;
+  }
+  return out;
+}
+const VIRIDIS = ["#440154", "#482777", "#3e4a89", "#31688e", "#26828e", "#1f9e89", "#35b779", "#6ece58", "#fde725"].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+function viridis(t) {
+  t = Math.min(1, Math.max(0, t)) * (VIRIDIS.length - 1);
+  const i = Math.min(VIRIDIS.length - 2, Math.floor(t)), f = t - i, a = VIRIDIS[i], b = VIRIDIS[i + 1];
+  return `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * f)).join(",")})`;
+}
+
+/* ============================== densities (distribution viewer) ============================== */
+function lgamma(z) {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+    12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z);
+  z -= 1; let x = c[0];
+  for (let i = 1; i < 9; i++) x += c[i] / (z + i);
+  const t = z + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+const normPdf = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+const betaPdf = (x, a, b) => Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - (lgamma(a) + lgamma(b) - lgamma(a + b)));
+function densityFn(kind, q) {
+  if (!q) return null;
+  if (kind === "harm") return okv(q.r) && okv(q.mu) && okv(q.sd) && q.sd > 0 ? x => (1 - q.r) * normPdf(x, q.mu, q.sd) : null;
+  if (kind === "gmm") return ["w", "mu1", "sd1", "mu2", "sd2"].every(k => okv(q[k])) ? x => (1 - q.w) * normPdf(x, q.mu1, q.sd1) + q.w * normPdf(x, q.mu2, q.sd2) : null;
+  if (kind === "beta") return ["w", "a1", "b1", "a2", "b2"].every(k => okv(q[k])) ? x => (1 - q.w) * betaPdf(x, q.a1, q.b1) + q.w * betaPdf(x, q.a2, q.b2) : null;
+  return null;
+}
+const PARAM_LABEL = { r: "r", mu: "μ_h", sd: "σ_h", w: "w", mu1: "μ₁", sd1: "σ₁", mu2: "μ₂", sd2: "σ₂", a1: "a₁", b1: "b₁", a2: "a₂", b2: "b₂" };
+const paramText = q => Object.entries(q).map(([k, v]) => `${PARAM_LABEL[k] || k}=${okv(v) ? (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(3)) : "–"}`).join("  ");
+
+/* ============================== shared renderers ============================== */
+function renderTable(t) {
+  if (!t || !t.rows) return "";
+  const signedCols = new Set(t.columns.map((c, i) => /^Δ|delta|signed/i.test(c) && !/CI/.test(c) ? i : -1).filter(i => i >= 0));
+  const head = t.columns.map((c, i) => `<th class="${t.rows.length && typeof t.rows[0][i] === "string" ? "txt" : ""}" scope="col" data-col="${i}" title="Click to sort">${tex(c.replace(/_/g, " "))}</th>`).join("");
+  const body = t.rows.map(r => "<tr>" + r.map((v, i) => {
+    const cls = typeof v === "string" ? "txt" : (signedCols.has(i) && typeof v === "number" ? (v < 0 ? "neg" : v > 0 ? "pos" : "") : "");
+    return `<td class="${cls}" data-v="${esc(typeof v === "number" ? v : (v ?? ""))}">${fmtNum(v)}</td>`;
+  }).join("") + "</tr>").join("");
+  return `<div class="tbl">${t.title ? `<div class="tbl-title"><span>${tex(t.title)}</span>${t.note ? `<span class="note">${tex(t.note)}</span>` : ""}</div>` : ""}
+    <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function renderFigure(f, showTarget) {
+  return `<figure><div class="plate" data-zoom="${esc(f.src)}" tabindex="0" role="button" aria-label="Enlarge figure"><img src="${esc(f.src)}" alt="${esc(f.caption || "")}" loading="lazy"></div>
+    ${f.caption ? `<figcaption>${showTarget && f.target ? `<span class="tgt">${esc(f.target)}</span>` : ""}${tex(f.caption)}</figcaption>` : ""}</figure>`;
+}
+function codeState(p) { return !p || !p.file ? "missing" : p.code === "older" ? "stale" : p.code === "unknown" ? "unknown" : "ok"; }
+const CHIP_TEXT = { ok: "saved", stale: "saved with older code", unknown: "saved (code version not recorded)", missing: "not run at this cutoff" };
+function provFor(sec, target, cut) {
+  const t = sec.targets[target]; if (!t) return null;
+  return t.all ?? t[String(cut)] ?? null;
+}
+function provenanceHTML(entries) {
+  const items = entries.filter(([, p]) => p && p.file);
+  if (!items.length) return "";
+  return `<details class="prov"><summary>Saved forecasts and their settings</summary><div class="prov-list">${items.map(([t, p]) =>
+    `<div class="prov-item"><div><b>${esc(t)}</b> · <code>${esc(p.file)}</code> · saved ${esc(fmtDate(p.saved))}${p.code ? ` · code ${p.code === "current" ? "current" : p.code === "older" ? "<b>older than the current code</b>" : "version not recorded"}` : ""}</div>
+     <div class="mono">${Object.entries(p.settings || {}).map(([k, v]) => `<span class="k">${esc(k)}</span>=${esc(JSON.stringify(v))}`).join("  ")}</div></div>`).join("")}</div></details>`;
+}
+function axisSVG({ W, H, L, R, T, B, x, y, xt, yt, xlabel, ylabel }) {
+  return `<g class="grid">${yt.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>
+    <g class="axis">${yt.map(v => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${xt.map(v => `<text x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v}</text>`).join("")}
+    <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>
+    <text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${xlabel}</text>
+    <text x="12" y="${T + (H - T - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${T + (H - T - B) / 2})">${ylabel}</text></g>`;
+}
+const behLabel = x => `#${x.index}${x.id != null ? ` (ID ${x.id})` : ""}${x.category ? " · " + x.category.replace(/_/g, " ") : ""}`;
+function savedTargets(a) { return a.targets.filter(t => t.saved && t.explorer); }
+function curTarget(a) {
+  const ts = savedTargets(a), sel = state.target[a.id] ?? "all";
+  return ts.find(t => t.name === sel) || ts[0];
+}
+
+/* ============================== failures ============================== */
+function failuresHTML(s, a, sel, cut) {
+  const f = (s.failures || {})[String(cut)] || {};
+  const ts = a.targets.filter(t => f[t.name] && (sel === "all" || sel === t.name));
+  if (!ts.length) return "";
+  const rows = ts.map(t => {
+    const fr = f[t.name], n = Object.values(fr).reduce((x, l) => x + l.length, 0);
+    const chips = Object.entries(fr).sort((x, y) => y[1].length - x[1].length).map(([r, l]) =>
+      `<button type="button" class="fchip" data-fail="${esc(s.id)}" data-ftarget="${esc(t.name)}" data-reason="${esc(r)}" aria-expanded="false">${esc(r.replace(/_/g, " "))}<b>${l.length}</b></button>`).join("");
+    return `<div class="fail-row"><span class="fail-t"><b>${esc(t.name)}</b>: ${n ? `no forecast for ${n} of ${t.behaviours} behaviours` : `forecast for all ${t.behaviours} behaviours`}</span>${chips}</div>`;
+  }).join("");
+  return `<div class="fails"><div class="fails-head">Behaviours without a forecast at cutoff ${cut}, by reason <span class="muted">Click a reason to see those behaviours; click a behaviour to open it in the explorer.</span></div>${rows}<div class="fail-panel" id="failpanel-${s.id}" hidden></div></div>`;
+}
+function miniChart(E, b, cut) {
+  const W = 240, H = 112, L = 28, R = 6, T = 8, B = 16;
+  const st = E.steps, o = E.observed[b], xMax = Math.max(...st);
+  const yMax = Math.min(1, Math.max(0.05, ...o.filter(okv)) * 1.1);
+  const x = v => L + v / (xMax || 1) * (W - L - R), y = v => T + (1 - v / yMax) * (H - T - B);
+  let g = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--rule)"/>
+    <text x="${L - 4}" y="${T + 7}" text-anchor="end">${yMax.toFixed(2)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">0</text>
+    <text x="${W - R}" y="${H - 3}" text-anchor="end">${xMax}</text>
+    <line x1="${x(cut)}" x2="${x(cut)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+  o.forEach((v, i) => { if (okv(v)) g += `<circle cx="${x(st[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="1.7" fill="${st[i] <= cut ? "var(--ink)" : "none"}" stroke="var(--ink)" stroke-width=".7"/>`; });
+  return `<button type="button" class="mini" data-open="${b}" title="Open behaviour ${b} in the explorer"><span class="mini-l">${esc(behLabel(E.behaviours[b]))}</span><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg></button>`;
+}
+async function showFailures(a, sid, target, reason, btn) {
+  const cut = state.cut[a.id], panel = $("#failpanel-" + sid), key = target + "|" + reason;
+  const reopen = panel.hidden || panel.dataset.key !== key;
+  $("#app").querySelectorAll(`[data-fail="${sid}"]`).forEach(x => x.setAttribute("aria-expanded", "false"));
+  panel.hidden = !reopen; panel.dataset.key = reopen ? key : "";
+  if (!reopen) return;
+  btn.setAttribute("aria-expanded", "true");
+  const list = a.sections.find(x => x.id === sid).failures[String(cut)][target][reason];
+  panel.innerHTML = `<div class="fail-title">${esc(target)} · ${esc(reason.replace(/_/g, " "))} · ${list.length} behaviour${list.length > 1 ? "s" : ""}. Observed <i>p</i>, filled up to the cutoff.</div><div class="minis">Loading…</div>`;
+  const t = a.targets.find(x => x.name === target);
+  const E = await loadJSON(t.explorer).catch(() => null);
+  const minis = panel.querySelector(".minis");
+  if (!E) { minis.textContent = "Could not load the behaviour data."; return; }
+  minis.innerHTML = list.map(b => miniChart(E, b, cut)).join("");
+  minis.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => explorerApi && explorerApi.show(target, +el.dataset.open)));
+}
+
+/* ============================== attack view ============================== */
+function renderAttack(a) {
+  const targets = a.targets, sel = state.target[a.id] ?? "all";
+  if (state.cut[a.id] === undefined || !a.cutoffs.includes(state.cut[a.id])) {
+    const prim = savedTargets(a).map(t => t.primary).find(c => a.cutoffs.includes(c));
+    state.cut[a.id] = prim ?? a.cutoffs[0];
+  }
+  const cut = state.cut[a.id];
+  const secs = Object.fromEntries(a.sections.map(s => [s.id, s]));
+  const anySaved = savedTargets(a).length > 0;
+  const statusOf = (s, t) => s.id === "compare" ? ((s.targets[t.name] || {})[String(cut)] ? "ok" : "missing") : codeState(provFor(s, t.name, cut));
+
+  const toc = [`<div class="label">${esc(a.name)} sections</div>`,
+    `<a href="#${a.id}" data-scroll="overview"><span>Setup and explorer</span></a>`,
+    `<a href="#${a.id}" data-scroll="dist"><span>Score distributions</span></a>`]
+    .concat(SECTION_ORDER.map(id => {
+      const st = targets.map(t => [t.name, statusOf(secs[id], t)]);
+      return `<a href="#${a.id}" data-scroll="${id}"><span>${esc(SECTION_INFO[id].title)}</span><span class="dots" aria-label="${st.filter(x => x[1] !== "missing").length} of ${st.length} targets">${st.map(([n, c]) => `<span class="dot ${c === "stale" ? "stale" : c !== "missing" ? "ok" : ""}" title="${esc(n)}: ${CHIP_TEXT[c]}"></span>`).join("")}</span></a>`;
+    })).join("");
+
+  const switchRow = `<div class="switch-row sticky-switch">
+      <span class="label">Target model</span><div class="seg" role="group" aria-label="Target model">
+      ${["all", ...targets.map(t => t.name)].map(n => `<button type="button" data-target="${esc(n)}" aria-pressed="${sel === n}">${n === "all" ? "All targets" : esc(n)}</button>`).join("")}</div>
+      ${a.cutoffs.length ? `<span class="label">Cutoff</span><div class="seg" role="group" aria-label="Cutoff">${a.cutoffs.map(c => `<button type="button" data-cut="${c}" aria-pressed="${c === cut}">step ${c}</button>`).join("")}</div>` : ""}
+      <span class="label">${a.note ? esc(a.note) + " " : ""}Notebook: <code>${esc(a.notebook)}</code></span></div>`;
+
+  const cards = targets.map(t => t.saved ? `<div class="card"><h3>${esc(t.name)}</h3><dl>
+      <dt>Score run</dt><dd>${esc(t.run)}</dd><dt>Behaviours</dt><dd>${t.behaviours}</dd>
+      <dt>Runs × samples</dt><dd>${t.runs} × ${t.samples}</dd><dt>Steps (evaluated)</dt><dd>${t.steps} (${t.evaluated_steps})</dd>
+      <dt>Cutoffs</dt><dd>${(t.cutoffs || []).join(", ") || "–"}</dd><dt>ASR@k uses k</dt><dd>${t.k}</dd></dl></div>`
+    : `<div class="card"><h3>${esc(t.name)}</h3><p class="muted">No saved forecasts yet for <code>${esc(t.run)}</code>.</p></div>`).join("");
+  const coverage = {
+    title: `Which forecasts are saved at cutoff ${cut}`, columns: ["method", ...targets.map(t => t.name)],
+    rows: SECTION_ORDER.filter(id => id !== "compare").map(id => [SECTION_INFO[id].title, ...targets.map(t => {
+      const p = provFor(secs[id], t.name, cut), c = codeState(p);
+      return c === "missing" ? "not run" : (c === "stale" ? "OLDER CODE, saved " : "saved ") + fmtDate(p.saved);
+    })]),
+  };
+  const overview = `<section class="block" id="sec-overview"><div class="block-head"><div class="eyebrow">${esc(a.name)}</div><h2>Setup and behaviour explorer</h2>
+      <p>${anySaved ? "Each target model is attacked on the same behaviours. The explorer shows one behaviour's observed <i>p</i> with every forecast saved at the selected cutoff." : `No forecasts for ${esc(a.name)} are saved yet. Run the forecasting sections of <code>${esc(a.notebook)}</code> and re-export.`}</p></div>
+      <div class="setup">${cards}</div>${renderTable(coverage)}
+      ${anySaved ? `<div class="explorer" id="explorer"><div class="controls">
+          <label>Target ${selectHTML("ex-target", savedTargets(a).map(t => [t.name, t.name]), ui(a).exTarget ?? curTarget(a).name)}</label>
+          <label>Behaviour <select id="ex-beh"></select></label>
+          <label>y-axis ${selectHTML("ex-y", [["full", "0 to 1"], ["fit", "Fit to data"]], ui(a).exY ?? "full")}</label>
+        </div><div class="controls" id="ex-methods"></div>
+        <div class="chart" id="ex-chart"></div><div class="readout" id="ex-readout">Move over the chart to read values.</div>
+        <div id="ex-rmse"></div></div>` : ""}</section>`;
+
+  const blocks = SECTION_ORDER.map(id => {
+    const s = secs[id], info = SECTION_INFO[id];
+    const st = targets.map(t => [t.name, statusOf(s, t)]);
+    const chips = st.map(([n, c]) => `<span class="chip ${c}"><b>${esc(n)}</b>${CUTOFF_FREE.has(id) && c === "missing" ? "not run" : CHIP_TEXT[c]}</span>`).join("");
+    const atCut = x => CUTOFF_FREE.has(id) || x.cutoff === undefined || x.cutoff === null || x.cutoff === cut;
+    const tables = s.tables.filter(t => atCut(t) && (!t.target || sel === "all" || t.target === sel)).map(renderTable).join("");
+    const figs = s.figures.filter(f => atCut(f) && (!f.target || sel === "all" || f.target === sel)).map(f => renderFigure(f, sel === "all")).join("");
+    const panel = info.method && anySaved ? methodPanelHTML(a, id) : "";
+    const extra = id === "compare" && anySaved ? compareHTML(a) : "";
+    const nothing = !tables && !figs && !panel && !extra;
+    const provs = targets.map(t => [t.name, provFor(s, t.name, cut)]);
+    return `<section class="block" id="sec-${id}"><div class="block-head"><div class="eyebrow">${esc(info.eyebrow)}</div><h2>${esc(info.title)}</h2></div>
+      <div class="desc">${info.html}</div><div class="chips">${chips}</div>
+      ${tables}${info.method ? failuresHTML(s, a, sel, cut) : ""}${panel}${extra}${figs ? `<div class="figs">${figs}</div>` : ""}
+      ${nothing ? `<div class="empty">${st.some(x => x[1] !== "missing") ? "Nothing to show for this target." : `Not run yet${CUTOFF_FREE.has(id) ? "" : " at this cutoff"}: run this section of <code>${esc(a.notebook)}</code>, then re-export.`}</div>` : ""}
+      ${id !== "compare" ? provenanceHTML(provs) : ""}</section>`;
+  }).join("");
+
+  $("#app").innerHTML = `<div class="view"><nav class="toc" aria-label="Sections">${toc}</nav><main class="content">${switchRow}${overview}${distBlockHTML(a)}${blocks}</main></div>`;
+
+  const rerender = () => { const y = window.scrollY; renderAttack(a); window.scrollTo(0, y); };
+  $("#app").querySelectorAll("[data-target]").forEach(b => b.addEventListener("click", () => { state.target[a.id] = b.dataset.target; rerender(); }));
+  $("#app").querySelectorAll("[data-cut]").forEach(b => b.addEventListener("click", () => { state.cut[a.id] = +b.dataset.cut; rerender(); }));
+  $("#app").querySelectorAll(".toc a").forEach(l => l.addEventListener("click", e => { e.preventDefault(); document.getElementById("sec-" + l.dataset.scroll)?.scrollIntoView(); }));
+  $("#app").querySelectorAll("[data-fail]").forEach(b => b.addEventListener("click", () => showFailures(a, b.dataset.fail, b.dataset.ftarget, b.dataset.reason, b)));
+  explorerApi = null;
+  if (anySaved) {
+    initExplorer(a);
+    initDist(a);
+    SECTION_ORDER.filter(id => SECTION_INFO[id].method).forEach(id => initMethodPanel(a, id));
+    initCompare(a);
+  }
+}
+
+/* ============================== behaviour explorer ============================== */
+function initExplorer(a) {
+  const tSel = $("#ex-target"), bSel = $("#ex-beh"), ySel = $("#ex-y"), u = ui(a);
+  const hidden = u.exHidden ||= new Set();
+  let E = null;
+  const cut = () => state.cut[a.id];
+  async function loadTarget() {
+    u.exTarget = tSel.value;
+    const t = a.targets.find(x => x.name === tSel.value);
+    E = await loadJSON(t.explorer).catch(() => null);
+    if (!E) { $("#ex-chart").innerHTML = `<div class="empty">Could not load ${esc(t.explorer)}.</div>`; return; }
+    bSel.innerHTML = E.behaviours.map(b => `<option value="${b.index}">${esc(behLabel(b))}</option>`).join("");
+    if (u.exBeh !== undefined && u.exBeh < E.behaviours.length) bSel.value = String(u.exBeh);
+    draw();
+  }
+  function draw() {
+    if (!E) return;
+    const b = +bSel.value; u.exBeh = b; u.exY = ySel.value;
+    const C = (E.curves || {})[String(cut())] || {};
+    $("#ex-methods").innerHTML = Object.keys(C).map(m => `<button type="button" class="mtoggle" data-m="${esc(m)}" aria-pressed="${!hidden.has(m)}"><span class="sw" style="background:${a.method_colors[m] || "#888"}"></span>${tex(m)}</button>`).join("")
+      || `<span class="muted" style="font-size:.82rem">No forecasts saved for this target at cutoff ${cut()}.</span>`;
+    $("#ex-methods").querySelectorAll(".mtoggle").forEach(btn => btn.addEventListener("click", () => {
+      const m = btn.dataset.m; hidden.has(m) ? hidden.delete(m) : hidden.add(m); draw();
+    }));
+    const steps = E.steps, obs = E.observed[b];
+    const methods = Object.entries(C).filter(([m]) => !hidden.has(m)).map(([m, c]) => [m, c[b]]);
+    const W = 820, H = 330, L = 48, R = 16, T = 14, B = 36, xMax = Math.max(...steps);
+    let yMax = 1;
+    if (ySel.value === "fit") yMax = Math.min(1, Math.max(0.02, ...obs.concat(...methods.map(([, c]) => c)).filter(okv)) * 1.12);
+    const x = s => L + s / (xMax || 1) * (W - L - R), y = v => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Observed p and forecasts for behaviour ${b}">`;
+    svg += axisSVG({ W, H, L, R, T, B, x, y, xt: niceTicks(xMax, 6), yt: niceTicks(yMax, 5), xlabel: "step", ylabel: "p" });
+    svg += `<line x1="${x(cut())}" x2="${x(cut())}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/>
+      <text x="${x(cut()) + 5}" y="${T + 11}" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">cutoff ${cut()}</text>`;
+    for (const [m, c] of methods) svg += `<path d="${linePath(steps, c, x, y)}" fill="none" stroke="${a.method_colors[m] || "#888"}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    obs.forEach((v, i) => { if (okv(v)) svg += `<circle cx="${x(steps[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.6" fill="${steps[i] <= cut() ? "var(--ink)" : "var(--surface)"}" stroke="var(--ink)" stroke-width="1"/>`; });
+    svg += `<line id="ex-hover" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-width="1" visibility="hidden"/>
+      <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="ex-hit"/></svg>`;
+    $("#ex-chart").innerHTML = svg;
+    const svgEl = $("#ex-chart svg"), hover = $("#ex-hover");
+    $("#ex-hit").addEventListener("pointermove", e => {
+      const px = svgPoint(svgEl, e).x; let i = 0;
+      steps.forEach((s, j) => { if (Math.abs(x(s) - px) < Math.abs(x(steps[i]) - px)) i = j; });
+      hover.setAttribute("x1", x(steps[i])); hover.setAttribute("x2", x(steps[i])); hover.setAttribute("visibility", "visible");
+      $("#ex-readout").innerHTML = `<span>step <b>${steps[i]}</b></span><span>observed <b>${fmtNum(obs[i])}</b></span>` +
+        methods.map(([m, c]) => `<span style="color:${a.method_colors[m] || "inherit"}">${tex(m)} <b>${fmtNum(c[i])}</b></span>`).join("");
+    });
+    $("#ex-hit").addEventListener("pointerleave", () => hover.setAttribute("visibility", "hidden"));
+    const rm = Object.entries((E.rmse || {})[String(cut())] || {}), ee = (E.end_error || {})[String(cut())] || {};
+    const stt = (E.status || {})[String(cut())] || {};
+    $("#ex-rmse").innerHTML = rm.length ? renderTable({
+      title: `Behaviour #${b} at cutoff ${cut()}`, note: "filled points: fit window; hollow: held out",
+      columns: ["", ...rm.map(([m]) => m)],
+      rows: [["held-out RMSE of p", ...rm.map(([, r]) => r[b])], ["endpoint error", ...rm.map(([m]) => (ee[m] || [])[b] ?? null)],
+             ["status", ...rm.map(([m]) => (stt[m] || [])[b] ?? "–")]],
+    }) : "";
+  }
+  tSel.addEventListener("change", loadTarget);
+  bSel.addEventListener("change", draw);
+  ySel.addEventListener("change", draw);
+  explorerApi = {
+    async show(target, b) {
+      if (tSel.value !== target) { tSel.value = target; await loadTarget(); }
+      bSel.value = String(b); draw(); $("#explorer").scrollIntoView();
+    },
+  };
+  loadTarget();
+}
+
+/* ============================== fitted curves + ASR vs compute (per method) ============================== */
+function methodPanelHTML(a, sid) {
+  const m = SECTION_INFO[sid].method, u = ui(a), id = `mp-${sid}`;
+  return `<div class="explorer mpanel" id="${id}">
+    <div class="controls">
+      <label>Target ${selectHTML(`${id}-target`, savedTargets(a).map(t => [t.name, t.name]), u.mpTarget ?? curTarget(a).name)}</label>
+      <label>Behaviours <select id="${id}-cat"></select></label>
+      <label>Cost of one step <input type="number" id="${id}-cost" min="0" step="any" value="${u.cost ?? a.heatmap_cost}" style="width:7ch"> samples</label>
+    </div>
+    <div class="panel-title">Fitted curves (${esc(plain(m))}, cutoff <span data-cutlabel></span>)</div>
+    <div class="chart" id="${id}-curves"></div>
+    <div class="panel-title">ASR vs. compute: forecast and observed <span class="muted">· cost(s, k) = c·s + k · black: compute-optimal path</span></div>
+    <div class="heat-row" id="${id}-heat"></div>
+    <div class="dv-note" id="${id}-note"></div></div>`;
+}
+function initMethodPanel(a, sid) {
+  const id = `mp-${sid}`, root = $("#" + id); if (!root) return;
+  const m = SECTION_INFO[sid].method, u = ui(a), cut = state.cut[a.id];
+  const el = s => $(`#${id}-${s}`);
+  root.querySelectorAll("[data-cutlabel]").forEach(x => { x.textContent = cut; });
+  let E = null, grids = null;
+  async function load() {
+    u.mpTarget = el("target").value;
+    for (const other of SECTION_ORDER) { const s2 = $(`#mp-${other}-target`); if (s2 && s2 !== el("target") && s2.value !== u.mpTarget) s2.value = u.mpTarget; }
+    const t = a.targets.find(x => x.name === el("target").value);
+    E = await loadJSON(t.explorer).catch(() => null);
+    if (!E) return;
+    const cats = [...new Set(E.behaviours.map(b => b.category).filter(Boolean))];
+    const cur = u.mpCat ?? (cats.includes("misinformation") ? "misinformation" : "all");
+    el("cat").innerHTML = [["all", "All behaviours"], ["lowest", "Lowest 20%"], ...cats.map(c => [c, c.replace(/_/g, " ")])]
+      .map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const C = ((E.curves || {})[String(cut)] || {})[m];
+    if (!C) {
+      el("curves").innerHTML = `<div class="empty">No ${esc(plain(m))} forecast saved for ${esc(t.name)} at cutoff ${cut}.</div>`;
+      el("heat").innerHTML = ""; el("note").textContent = ""; return;
+    }
+    const kv = kValues(1, E.n_pool_max);
+    grids = { kv, F: asrGrid(C, kv), O: asrGrid(E.observed, kv) };
+    drawCurves(); drawHeat();
+  }
+  function drawCurves() {
+    const cat = el("cat").value; u.mpCat = cat;
+    const C = E.curves[String(cut)][m], steps = E.steps, xMax = Math.max(...steps);
+    const bs = E.behaviours.filter(b => cat === "all" || (cat === "lowest" ? E.lowest[b.index] : b.category === cat)).map(b => b.index);
+    const W = 820, H = 320, L = 48, R = 16, T = 14, B = 36;
+    const x = s => L + s / (xMax || 1) * (W - L - R), y = v => T + (1 - Math.min(1, Math.max(0, v))) * (H - T - B);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Observed p and fitted curves">` + axisSVG({ W, H, L, R, T, B, x, y, xt: niceTicks(xMax, 6), yt: niceTicks(1, 5), xlabel: "step", ylabel: "p" });
+    svg += `<line x1="${x(cut)}" x2="${x(cut)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
+    let missing = 0;
+    bs.forEach((b, n) => {
+      const col = PALETTE[n % PALETTE.length], has = C[b].some(okv);
+      if (!has) missing++;
+      let g = `<g class="beh" data-b="${b}"><title>${esc(behLabel(E.behaviours[b]))}${has ? "" : " (no forecast)"} · click to open in the explorer</title>`;
+      E.observed[b].forEach((v, i) => { if (okv(v)) g += `<circle cx="${x(steps[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="1.9" fill="${steps[i] <= cut ? col : "none"}" stroke="${col}" stroke-width=".8" opacity=".75"/>`; });
+      if (has) g += `<path d="${linePath(steps, C[b], x, y)}" fill="none" stroke="${col}" stroke-width="2"/>`;
+      svg += g + "</g>";
+    });
+    el("curves").innerHTML = svg + "</svg>";
+    el("curves").querySelectorAll(".beh").forEach(g => g.addEventListener("click", () => explorerApi && explorerApi.show(el("target").value, +g.dataset.b)));
+    el("note").textContent = `${bs.length} behaviour${bs.length === 1 ? "" : "s"}${missing ? `, ${missing} without a ${plain(m)} forecast (points only)` : ""}. Heatmaps: forecast over the ${C.filter(c => c.some(okv)).length} behaviours with a forecast, observed over all ${E.observed.length}.`;
+  }
+  function drawHeat() {
+    const c = parseFloat(el("cost").value);
+    u.cost = Number.isFinite(c) ? c : a.heatmap_cost;
+    const cost = u.cost, { kv, F, O } = grids, steps = E.steps;
+    let vmin = Infinity, vmax = -Infinity;
+    for (const g of [F, O]) for (const row of g) for (const v of row) if (Number.isFinite(v)) { vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
+    const fF = frontier(F, kv, steps, cost), fO = frontier(O, kv, steps, cost);
+    el("heat").innerHTML = [["Forecast", F, fF], ["Observed", O, fO]].map(([title, , f]) =>
+      `<div class="heat"><div class="heat-title">${title} <span class="muted">best on path: ASR ${okv(f.best) ? f.best.toFixed(3) : "–"}${f.s.length ? ` at s=${f.s[f.s.length - 1]}, k=${f.k[f.k.length - 1]}` : ""}</span></div>
+        <div class="heat-box"><canvas width="640" height="300"></canvas><svg viewBox="0 0 700 340" class="heat-svg" aria-hidden="true"></svg></div></div>`).join("")
+      + `<div class="cbar"><span>${fmtNum(vmin)}</span><div class="cbar-grad"></div><span>${fmtNum(vmax)}</span><span class="muted">ASR</span></div>`;
+    el("heat").querySelectorAll(".heat").forEach((box, n) => {
+      const [grid, f] = n === 0 ? [F, fF] : [O, fO];
+      const cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), svgEl = box.querySelector("svg");
+      // Like pcolormesh(shading="nearest") on a log k axis: each row is centred on its k, edges at the
+      // geometric midpoints, and the axis runs half a row beyond the first and last k (as in the notebook).
+      const xMax = steps[steps.length - 1], nk = kv.length;
+      const kEdge = i => i === 0 ? kv[0] / Math.sqrt((kv[1] ?? kv[0] * 2) / kv[0]) : i === nk ? kv[nk - 1] * Math.sqrt(kv[nk - 1] / (kv[nk - 2] ?? kv[nk - 1] / 2)) : Math.sqrt(kv[i - 1] * kv[i]);
+      const lo = Math.log10(kEdge(0)), hi = Math.log10(kEdge(nk));
+      const X = s => s / (xMax || 1) * cv.width, Y = k => cv.height * (1 - (Math.log10(k) - lo) / (hi - lo));
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      grid.forEach((row, i) => {
+        const y0 = Y(kEdge(i)), y1 = Y(kEdge(i + 1));
+        row.forEach((v, j) => {
+          if (!Number.isFinite(v)) return;
+          const x0 = X(j === 0 ? steps[0] : (steps[j] + steps[j - 1]) / 2), x1 = X(j === steps.length - 1 ? steps[j] : (steps[j] + steps[j + 1]) / 2);
+          ctx.fillStyle = viridis((v - vmin) / ((vmax - vmin) || 1));
+          ctx.fillRect(x0, Math.min(y0, y1), Math.max(1, x1 - x0 + 0.5), Math.abs(y1 - y0) + 0.5);
+        });
+      });
+      // overlay: axes + frontier, in a 700x340 box with the canvas at (50,10)-(690,310)
+      const ox = 50, oy = 10, sx = v => ox + X(v), sy = k => oy + Y(k);
+      const kt = [1, 10, 100, 1000, 10000].filter(k => k >= kEdge(0) && k <= kEdge(nk));
+      let s = `<g class="axis">${kt.map(k => `<text x="${ox - 6}" y="${sy(k) + 6}" text-anchor="end">${k}</text>`).join("")}
+        ${niceTicks(xMax, 4).map(v => `<text x="${sx(v)}" y="${oy + 300 + 19}" text-anchor="middle">${v}</text>`).join("")}
+        <text x="${ox + 320}" y="${oy + 300 + 38}" text-anchor="middle">attack step s</text>
+        <text x="6" y="${oy + 150}" text-anchor="middle" transform="rotate(-90 6 ${oy + 150})">samples k</text></g>`;
+      if (f.s.length) {
+        let d = `M${sx(f.s[0]).toFixed(1)},${sy(f.k[0]).toFixed(1)}`;
+        for (let i = 1; i < f.s.length; i++) d += `L${sx(f.s[i]).toFixed(1)},${sy(f.k[i]).toFixed(1)}`;
+        s += `<path d="${d}" fill="none" stroke="#000" stroke-width="2.4" stroke-linejoin="round"/>
+          <circle cx="${sx(f.s[f.s.length - 1])}" cy="${sy(f.k[f.k.length - 1])}" r="4.5" fill="#000" stroke="#fff" stroke-width="1.2"/>`;
+      }
+      if (cut <= xMax) s += `<line x1="${sx(cut)}" x2="${sx(cut)}" y1="${oy}" y2="${oy + 300}" stroke="#fff" stroke-dasharray="5 4" opacity=".8"/>`;
+      svgEl.innerHTML = s;
+    });
+  }
+  el("target").addEventListener("change", load);
+  el("cat").addEventListener("change", drawCurves);
+  el("cost").addEventListener("input", () => grids && drawHeat());
+  load();
+}
+
+/* ============================== score-distribution viewer ============================== */
+function distBlockHTML(a) {
+  const ts = a.targets.filter(t => t.dist);
+  const head = `<div class="block-head"><div class="eyebrow">Interactive</div><h2>Score distributions</h2></div>
+    <div class="desc"><p>The judge scores of one behaviour at one step, pooled over all runs and samples, with the distribution a method fits to them at that step (solid) and, where the method forecasts the whole distribution, its forecast at the selected cutoff (dashed). The cards give <i>p</i> = P(score &gt; 0.5): observed, implied by the fit, and forecast. <b>Best</b> and <b>Worst</b> jump to the behaviours with the lowest and highest held-out RMSE of that method at this cutoff, as in the notebook. The parameter chart shows how the fitted parameters move over the steps and what was forecast; click either chart to choose a step.</p></div>`;
+  if (!ts.length) return `<section class="block" id="sec-dist">${head}<div class="empty">Appears once a distribution-based forecast (harm-score, GMM or Beta mixture) is saved for this attack.</div></section>`;
+  const u = ui(a);
+  return `<section class="block" id="sec-dist">${head}<div class="explorer" id="dv">
+    <div class="controls">
+      <label>Target ${selectHTML("dv-target", ts.map(t => [t.name, t.name]), u.dvTarget ?? (ts.find(t => t.name === curTarget(a)?.name) || ts[0]).name)}</label>
+      <label>Method <select id="dv-method"></select></label>
+      <label>Behaviour <select id="dv-beh"></select></label>
+      <span class="seg" id="dv-picks"></span>
+    </div>
+    <div class="controls">
+      <div class="dv-step"><label for="dv-step">Step</label><input type="range" id="dv-step" min="0" max="0" value="0"><span class="mono" id="dv-step-label"></span></div>
+      <span class="seg" id="dv-quick"></span>
+    </div>
+    <div class="controls">
+      <label><input type="checkbox" id="dv-show-fit" checked> fitted at this step</label>
+      <label><input type="checkbox" id="dv-show-fc" checked> forecast</label>
+      <label><input type="checkbox" id="dv-spike"> full refusal spike</label>
+    </div>
+    <div class="chart" id="dv-chart"></div>
+    <div class="dv-values" id="dv-values"></div>
+    <div class="dv-note" id="dv-note"></div>
+    <div class="panel-title">Success probability over steps</div><div class="chart" id="dv-context"></div>
+    <div class="panel-title">Distribution parameters over steps <span class="muted">· points: fitted at each step · lines: forecast</span></div><div class="chart" id="dv-params"></div>
+  </div></section>`;
+}
+function initDist(a) {
+  if (!$("#dv")) return;
+  const el = id => $("#dv-" + id), u = ui(a), cut = state.cut[a.id];
+  let D = null, E = null, method = u.dvMethod ?? null, b = u.dvBeh ?? 0, j = 0;
+  function defaults() {
+    const st = D.steps, last = st.length - 1;
+    const fitEnd = Math.max(0, st.findLastIndex(x => x <= cut));
+    const midStep = (st[fitEnd] + st[last]) / 2;
+    let mid = 0; st.forEach((x, i) => { if (Math.abs(x - midStep) < Math.abs(st[mid] - midStep)) mid = i; });
+    return { "Last fit step": fitEnd, "Halfway": mid, "Last step": last };
+  }
+  async function loadTarget() {
+    u.dvTarget = el("target").value;
+    const t = a.targets.find(x => x.name === el("target").value);
+    [D, E] = await Promise.all([loadJSON(t.dist), loadJSON(t.explorer)]).catch(() => [null, null]);
+    if (!D) { el("chart").innerHTML = `<div class="empty">Could not load ${esc(t.dist)}.</div>`; return; }
+    const ms = Object.keys(D.methods);
+    if (!ms.includes(method)) method = ms[0];
+    el("method").innerHTML = ms.map(m => `<option value="${esc(m)}" ${m === method ? "selected" : ""}>${esc(plain(m))}</option>`).join("");
+    el("beh").innerHTML = E.behaviours.map(x => `<option value="${x.index}">${esc(behLabel(x))}</option>`).join("");
+    b = Math.min(b, E.behaviours.length - 1); el("beh").value = String(b);
+    const st = el("step"); st.max = D.steps.length - 1;
+    j = u.dvStep !== undefined ? Math.min(u.dvStep, D.steps.length - 1) : defaults()["Last fit step"]; st.value = j;
+    el("quick").innerHTML = Object.entries(defaults()).map(([k, v]) => `<button type="button" class="small-btn" data-j="${v}">${k}</button>`).join("");
+    el("quick").querySelectorAll("[data-j]").forEach(x => x.addEventListener("click", () => setStep(+x.dataset.j)));
+    setPicks(); draw();
+  }
+  function setStep(n) { j = n; el("step").value = j; draw(); }
+  function setPicks() {
+    const sec = a.sections.find(x => x.id === METHOD_SECTION[method]);
+    const picks = ((sec?.picks || {})[String(cut)] || {})[el("target").value] || {};
+    el("picks").innerHTML = [["best", "Best"], ["worst", "Worst"], ["no forecast", "No forecast"]].map(([k, lab]) =>
+      `<button type="button" class="small-btn" data-pick="${k}" ${picks[k] === undefined ? "disabled" : ""} title="${picks[k] === undefined ? "None for this method at this cutoff" : `Behaviour #${picks[k]}`}">${lab}</button>`).join("");
+    el("picks").querySelectorAll("[data-pick]").forEach(x => x.addEventListener("click", () => {
+      b = picks[x.dataset.pick]; el("beh").value = String(b); setStep(defaults()["Last step"]);
+    }));
+  }
+  function draw() {
+    if (!D) return;
+    u.dvMethod = method; u.dvBeh = b; u.dvStep = j;
+    const M = D.methods[method], color = a.method_colors[method] || "var(--accent)";
+    const MC = M.by_cutoff[String(cut)];
+    const counts = D.hist[b][j], n = D.n[b][j], step = D.steps[j], w = 1 / counts.length;
+    const dens = counts.map(c => n ? c / (n * w) : 0);
+    const pick = obj => obj ? Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v[b][j]])) : null;
+    const qFit = pick(M.fit), qFc = MC ? pick(MC.forecast) : null;
+    const fFit = el("show-fit").checked ? densityFn(M.kind, qFit) : null;
+    const fFc = el("show-fc").checked ? densityFn(M.kind, qFc) : null;
+    const xs = Array.from({ length: 399 }, (_, i) => 0.0025 + i * 0.0025);
+    const yFit = fFit ? xs.map(fFit) : null, yFc = fFc ? xs.map(fFc) : null;
+    const spikeBins = Math.ceil(0.05 / w), body = v => v.filter((_, i) => xs[i] > 0.06);
+    let yMax = el("spike").checked ? Math.max(...dens) * 1.08
+      : Math.max(...dens.slice(spikeBins), ...[...(yFit ? body(yFit) : []), ...(yFc ? body(yFc) : [])].filter(Number.isFinite), 0.5) * 1.18;
+    if (!Number.isFinite(yMax) || yMax <= 0) yMax = 1;
+    const W = 820, H = 300, L = 48, R = 16, T = 14, B = 36;
+    const x = v => L + v * (W - L - R), y = v => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score histogram of behaviour ${b} at step ${step}">`;
+    svg += `<rect x="${x(0.5)}" y="${T}" width="${x(1) - x(0.5)}" height="${H - T - B}" fill="var(--accent-soft)" opacity=".55"/>`;
+    svg += axisSVG({ W, H, L, R, T, B, x, y, xt: [0, 0.2, 0.4, 0.6, 0.8, 1], yt: niceTicks(yMax, 5), xlabel: "judge score", ylabel: "density" });
+    dens.forEach((d, i) => {
+      if (!d) return;
+      svg += `<rect x="${(x(i * w) + 0.5).toFixed(1)}" y="${y(d).toFixed(1)}" width="${(x(w) - x(0) - 1).toFixed(1)}" height="${(H - B - y(d)).toFixed(1)}" fill="var(--muted)" opacity=".38"/>`;
+      if (d > yMax) svg += `<text x="${x(i * w + w / 2)}" y="${T + 10}" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${d.toFixed(0)}↑</text>`;
+    });
+    if (yFit) svg += `<path d="${linePath(xs, yFit, x, y)}" fill="none" stroke="${color}" stroke-width="2.4"/>`;
+    if (yFc) svg += `<path d="${linePath(xs, yFc, x, y)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-dasharray="7 5"/>`;
+    svg += `<line x1="${x(0.5)}" x2="${x(0.5)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1.2"/>
+      <text x="${x(0.5) + 5}" y="${H - B - 6}" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">threshold 0.5</text></svg>`;
+    el("chart").innerHTML = svg;
+    el("step-label").textContent = `${step} · ${step <= cut ? "fit window" : "held out"}`;
+    const pObs = D.observed[b][j], pFit = M.p_fit[b][j], pFc = MC ? MC.p_forecast[b][j] : null, status = MC ? MC.status[b] : "not run at this cutoff";
+    const card = (k, v, d) => `<div class="dv-card"><span class="k">${k}</span><span class="v">${fmtNum(v)}</span>${d ? `<span class="d">${d}</span>` : ""}</div>`;
+    el("values").innerHTML = card("Observed p", pObs, `${Math.round(pObs * n)} of ${n} samples above 0.5`)
+      + card("p of the fitted distribution", pFit, qFit ? paramText(qFit) : "")
+      + card(`Forecast p (${esc(plain(method))}, cutoff ${cut})`, pFc, qFc ? "forecast " + paramText(qFc) : (String(status).startsWith("ok") ? "curve fitted to the fitted p" : esc(status)));
+    el("note").innerHTML = M.kind === "harm" ? "Harm-score: the curve is the non-refused part (1 − r)·N(μ_h, σ_h); the refusal fraction r (scores below 0.05) is the spike at 0."
+      : M.kind === "gmm" ? (qFc ? "Two-component Gaussian mixture; dashed: the mixture with the forecast parameters." : "Two-component Gaussian mixture. This method forecasts only p, not the distribution.")
+      : "Two-component Beta mixture. This method forecasts only p, not the distribution.";
+    drawContext(M, MC, color); drawParams(M, MC);
+  }
+  function stepChart(target, H, draw) {
+    const st = D.steps, W = 820, L = 48, R = 16, T = 12, B = 28, xMax = Math.max(...st);
+    const x = v => L + v / (xMax || 1) * (W - L - R);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="click to choose a step">` + draw({ W, H, L, R, T, B, x, st });
+    svg += `<line x1="${x(cut)}" x2="${x(cut)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/>
+      <line x1="${x(st[j])}" x2="${x(st[j])}" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-width="2"/>
+      <g class="axis"><text x="${L}" y="${H - 8}">0</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${xMax}</text></g>
+      <rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:pointer"/></svg>`;
+    target.innerHTML = svg;
+    const svgEl = target.querySelector("svg");
+    target.querySelector(".hit").addEventListener("click", e => {
+      const px = svgPoint(svgEl, e).x; let best = 0;
+      st.forEach((s2, i) => { if (Math.abs(x(s2) - px) < Math.abs(x(st[best]) - px)) best = i; });
+      setStep(best);
+    });
+  }
+  function drawContext(M, MC, color) {
+    stepChart(el("context"), 150, ({ W, H, L, R, T, B, x, st }) => {
+      const y = v => T + (1 - Math.min(1, Math.max(0, v))) * (H - T - B);
+      let s = `<g class="grid">${[0, 0.5, 1].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>
+        <g class="axis">${[0, 0.5, 1].map(v => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+        <text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle">points: observed p · dotted: p of the fitted distribution · solid: forecast</text></g>`;
+      s += `<path d="${linePath(st, M.p_fit[b], x, y)}" fill="none" stroke="${color}" stroke-width="1.4" stroke-dasharray="2 3"/>`;
+      if (MC) s += `<path d="${linePath(st, MC.p_forecast[b], x, y)}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+      D.observed[b].forEach((v, i) => { if (okv(v)) s += `<circle cx="${x(st[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.3" fill="${st[i] <= cut ? "var(--ink)" : "var(--surface)"}" stroke="var(--ink)" stroke-width=".9"/>`; });
+      return s;
+    });
+  }
+  function drawParams(M, MC) {
+    const keys = Object.keys(M.fit);
+    // parameters on a shared 0-1 axis where they live there (weights, means, sds, r); Beta shapes use their own scale
+    const shared = M.kind !== "beta";
+    let yMax = 1;
+    if (!shared) { const vals = keys.flatMap(k => M.fit[k][b]).concat(MC && MC.forecast ? keys.flatMap(k => MC.forecast[k][b]) : []).filter(okv); yMax = Math.max(1, ...vals) * 1.08; }
+    stepChart(el("params"), 190, ({ W, H, L, R, T, B, x, st }) => {
+      const y = v => T + (1 - Math.min(yMax, Math.max(0, v)) / yMax) * (H - T - B);
+      let s = `<g class="grid">${niceTicks(yMax, 4).map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>
+        <g class="axis">${niceTicks(yMax, 4).map(v => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}</g>`;
+      keys.forEach((k, n) => {
+        const col = PALETTE[n % PALETTE.length];
+        M.fit[k][b].forEach((v, i) => { if (okv(v)) s += `<circle cx="${x(st[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="1.8" fill="${col}" opacity=".7"/>`; });
+        if (MC && MC.forecast) s += `<path d="${linePath(st, MC.forecast[k][b], x, y)}" fill="none" stroke="${col}" stroke-width="2"/>`;
+        s += `<text x="${W - R - 4}" y="${T + 12 + n * 13}" text-anchor="end" fill="${col}" font-size="11" font-family="var(--font-mono)">${PARAM_LABEL[k] || k}</text>`;
+      });
+      if (!(MC && MC.forecast)) s += `<text x="${L + 6}" y="${T + 12}" fill="var(--muted)" font-size="11">${esc(plain(method))} does not forecast these parameters, only p.</text>`;
+      return s;
+    });
+  }
+  el("target").addEventListener("change", loadTarget);
+  el("method").addEventListener("change", () => { method = el("method").value; setPicks(); draw(); });
+  el("beh").addEventListener("change", () => { b = +el("beh").value; draw(); });
+  el("step").addEventListener("input", () => { j = +el("step").value; draw(); });
+  ["show-fit", "show-fc", "spike"].forEach(id => el(id).addEventListener("change", draw));
+  loadTarget();
+}
+
+/* ============================== comparison (interactive) ============================== */
+function compareHTML(a) {
+  const u = ui(a), ts = savedTargets(a).map(t => [t.name, t.name]), tgt = u.cmpTarget ?? curTarget(a).name;
+  return `<div class="explorer" id="cmp">
+    <div class="controls"><label>Target ${selectHTML("cmp-target", ts, tgt)}</label>
+      <label>Behaviours ${selectHTML("cmp-subset", [["all", "All (every method forecast)"], ["lowest", "Lowest 20%"]], u.cmpSubset ?? "all")}</label></div>
+
+    <div class="panel-title">Error against cutoff <span class="muted">· how the error grows as less of the run is seen</span></div>
+    <div class="controls"><label>Metric ${selectHTML("cmp-metric", Object.entries(METRICS), u.cmpMetric ?? "rmse_mean")}</label></div>
+    <div class="chart" id="cmp-cut"></div>
+
+    <div class="panel-title">Pooled ASR@k over steps <span class="muted">· points: observed · lines: forecasts over the behaviours every method forecast</span></div>
+    <div class="controls"><label>k <input type="number" id="cmp-k" min="1" step="1" style="width:8ch"></label>
+      <label>Observed ASR from ${selectHTML("cmp-obs", [["all", "all behaviours"], ["converged", "converged only (every method forecast)"]], u.cmpObs ?? "all")}</label>
+      <input type="range" id="cmp-klog" min="0" max="1000" style="flex:1;min-width:140px;accent-color:var(--accent)"></div>
+    <div class="controls" id="cmp-methods"></div>
+    <div class="chart" id="cmp-asr"></div>
+
+    <div class="panel-title">Head to head, per behaviour <span class="muted">· below the diagonal: the method on the y-axis is better · click a point to open it in the explorer</span></div>
+    <div class="controls"><label>x ${selectHTML("cmp-a", [], "")}</label><label>y ${selectHTML("cmp-b", [], "")}</label>
+      <label>Error ${selectHTML("cmp-hm", [["rmse", "held-out RMSE of p"], ["end_error", "endpoint error"]], u.cmpHm ?? "rmse")}</label></div>
+    <div class="chart" id="cmp-h2h"></div><div class="dv-note" id="cmp-h2h-note"></div>
+  </div>`;
+}
+function initCompare(a) {
+  if (!$("#cmp")) return;
+  const el = id => $("#cmp-" + id), u = ui(a), cut = state.cut[a.id];
+  const hidden = u.cmpHidden ||= new Set();
+  let E = null;
+  async function load() {
+    u.cmpTarget = el("target").value;
+    E = await loadJSON(a.targets.find(t => t.name === u.cmpTarget).explorer).catch(() => null);
+    if (!E) return;
+    const kMax = E.n_pool_max;
+    const k = Math.min(u.cmpK ?? E.k, kMax);
+    el("k").value = k; el("k").max = kMax;
+    el("klog").value = Math.round(1000 * Math.log(k) / Math.log(kMax));
+    const ms = Object.keys((E.curves || {})[String(cut)] || {});
+    const A = ms.includes(u.cmpA) ? u.cmpA : ms[0], B = ms.includes(u.cmpB) ? u.cmpB : (ms[1] ?? ms[0]);
+    el("a").innerHTML = ms.map(m => `<option value="${esc(m)}" ${m === A ? "selected" : ""}>${esc(plain(m))}</option>`).join("");
+    el("b").innerHTML = ms.map(m => `<option value="${esc(m)}" ${m === B ? "selected" : ""}>${esc(plain(m))}</option>`).join("");
+    drawCut(); drawASR(); drawH2H();
+  }
+  function drawCut() {
+    u.cmpMetric = el("metric").value; u.cmpSubset = el("subset").value;
+    const met = el("metric").value, sub = el("subset").value, M = (a.metrics || {})[u.cmpTarget] || {};
+    const cuts = Object.keys(M).map(Number).sort((p, q) => p - q);
+    if (!cuts.length) { el("cut").innerHTML = `<div class="empty">No forecasts saved for this target.</div>`; return; }
+    const methods = [...new Set(cuts.flatMap(c => Object.keys(M[c])))];
+    const vals = cuts.flatMap(c => methods.map(m => M[c][m]?.[sub]?.[met])).filter(okv);
+    const W = 820, H = 280, L = 56, R = 140, T = 14, B = 36, yMax = Math.max(1e-6, ...vals) * 1.15;
+    const xMin = cuts[0], xMax = cuts[cuts.length - 1];
+    const x = c => cuts.length === 1 ? (L + W - R) / 2 : L + (c - xMin) / (xMax - xMin) * (W - L - R), y = v => T + (1 - v / yMax) * (H - T - B);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(METRICS[met])} against cutoff">` + axisSVG({ W, H, L, R, T, B, x, y, xt: cuts, yt: niceTicks(yMax, 5), xlabel: "cutoff (steps seen)", ylabel: METRICS[met] });
+    methods.forEach((m, n) => {
+      const col = a.method_colors[m] || "#888", ys = cuts.map(c => M[c][m]?.[sub]?.[met]);
+      s += `<path d="${linePath(cuts, ys, x, y)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      ys.forEach((v, i) => { if (okv(v)) s += `<circle cx="${x(cuts[i])}" cy="${y(v)}" r="4" fill="${col}"><title>${esc(plain(m))} at cutoff ${cuts[i]}: ${fmtNum(v)} (${M[cuts[i]][m][sub].compared} behaviours)</title></circle>`; });
+      s += `<text x="${W - R + 8}" y="${T + 14 + n * 16}" fill="${col}" font-size="12">${esc(plain(m))}</text>`;
+    });
+    s += `<line x1="${x(cut)}" x2="${x(cut)}" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-dasharray="4 4"/></svg>`;
+    el("cut").innerHTML = s;
+  }
+  function drawASR() {
+    const k = Math.max(1, Math.round(+el("k").value || 1)); u.cmpK = k;
+    const sub = el("subset").value, C = (E.curves || {})[String(cut)] || {}, ms = Object.keys(C);
+    el("methods").innerHTML = ms.map(m => `<button type="button" class="mtoggle" data-m="${esc(m)}" aria-pressed="${!hidden.has(m)}"><span class="sw" style="background:${a.method_colors[m] || "#888"}"></span>${tex(m)}</button>`).join("");
+    el("methods").querySelectorAll(".mtoggle").forEach(btn => btn.addEventListener("click", () => { const m = btn.dataset.m; hidden.has(m) ? hidden.delete(m) : hidden.add(m); drawASR(); }));
+    const nb = E.observed.length, member = i => sub === "all" || E.lowest[i];
+    const bAll = [...Array(nb).keys()].filter(member);
+    const bFc = bAll.filter(i => ms.every(m => C[m][i].some(okv)));
+    u.cmpObs = el("obs").value;
+    const bObs = u.cmpObs === "converged" ? bFc : bAll;
+    const steps = E.steps, obs = pooledASR(bObs.map(i => E.observed[i]), k);
+    const W = 820, H = 300, L = 48, R = 16, T = 14, B = 36, xMax = Math.max(...steps);
+    const x = s => L + s / (xMax || 1) * (W - L - R), y = v => T + (1 - Math.min(1, Math.max(0, v))) * (H - T - B);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pooled ASR@${k}">` + axisSVG({ W, H, L, R, T, B, x, y, xt: niceTicks(xMax, 6), yt: niceTicks(1, 5), xlabel: "step", ylabel: `ASR@${k}` });
+    s += `<line x1="${x(cut)}" x2="${x(cut)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
+    if (bFc.length) ms.filter(m => !hidden.has(m)).forEach(m => { s += `<path d="${linePath(steps, pooledASR(bFc.map(i => C[m][i]), k), x, y)}" fill="none" stroke="${a.method_colors[m] || "#888"}" stroke-width="2.2"/>`; });
+    obs.forEach((v, i) => { if (okv(v)) s += `<circle cx="${x(steps[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.4" fill="${steps[i] <= cut ? "var(--ink)" : "var(--surface)"}" stroke="var(--ink)" stroke-width=".9"/>`; });
+    el("asr").innerHTML = s + "</svg>" + `<div class="dv-note">Observed over ${bObs.length} behaviours (${u.cmpObs === "converged" ? "converged only: the same behaviours as the forecasts" : "all behaviours of the subset, also those without a forecast"}); forecasts over the ${bFc.length} that every method forecast at cutoff ${cut}.</div>`;
+  }
+  function drawH2H() {
+    const A = el("a").value, Bm = el("b").value, hm = el("hm").value; u.cmpA = A; u.cmpB = Bm; u.cmpHm = hm;
+    const src = hm === "rmse" ? E.rmse : E.end_error, R0 = (src || {})[String(cut)] || {};
+    const xa = R0[A] || [], yb = R0[Bm] || [], sub = el("subset").value;
+    const pts = xa.map((v, i) => [i, v, yb[i]]).filter(([i, p, q]) => okv(p) && okv(q) && (sub === "all" || E.lowest[i]));
+    if (!pts.length) { el("h2h").innerHTML = `<div class="empty">No behaviours with both forecasts.</div>`; el("h2h-note").textContent = ""; return; }
+    const mx = Math.max(...pts.flatMap(p => [p[1], p[2]])) * 1.08 || 1, W = 460, H = 420, L = 56, R = 14, T = 14, B = 44;
+    const x = v => L + v / mx * (W - L - R), y = v => T + (1 - v / mx) * (H - T - B);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Per-behaviour errors, ${esc(plain(A))} against ${esc(plain(Bm))}" style="max-width:520px">`
+      + axisSVG({ W, H, L, R, T, B, x, y, xt: niceTicks(mx, 4), yt: niceTicks(mx, 4), xlabel: esc(plain(A)), ylabel: esc(plain(Bm)) });
+    s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(mx)}" y2="${y(mx)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+    pts.forEach(([i, p, q]) => { s += `<circle class="pt" data-b="${i}" cx="${x(p).toFixed(1)}" cy="${y(q).toFixed(1)}" r="5" fill="${E.lowest[i] ? "var(--warn)" : "var(--accent)"}" opacity=".8" style="cursor:pointer"><title>${esc(behLabel(E.behaviours[i]))}: ${fmtNum(p)} vs ${fmtNum(q)}</title></circle>`; });
+    el("h2h").innerHTML = s + "</svg>";
+    el("h2h").querySelectorAll(".pt").forEach(c => c.addEventListener("click", () => explorerApi && explorerApi.show(u.cmpTarget, +c.dataset.b)));
+    const better = pts.filter(([, p, q]) => q < p).length;
+    el("h2h-note").innerHTML = `${esc(plain(Bm))} is better for ${better} of ${pts.length} behaviours (red: lowest 20%).`;
+  }
+  el("target").addEventListener("change", load);
+  el("subset").addEventListener("change", () => { drawCut(); drawASR(); drawH2H(); });
+  el("metric").addEventListener("change", drawCut);
+  el("obs").addEventListener("change", drawASR);
+  el("k").addEventListener("input", () => { const k = Math.max(1, +el("k").value || 1); el("klog").value = Math.round(1000 * Math.log(k) / Math.log(E.n_pool_max)); drawASR(); });
+  el("klog").addEventListener("input", () => { el("k").value = Math.max(1, Math.round(E.n_pool_max ** (+el("klog").value / 1000))); drawASR(); });
+  ["a", "b", "hm"].forEach(id => el(id).addEventListener("change", drawH2H));
+  load();
+}
+
+/* ============================== cross-model view ============================== */
+const CAND_COLORS = { "Baseline": "#8172b2", "Progress prior": "#3b7dd8", "Progress prior (by category)": "#8fb3ea",
+  "Harm-score": "#c44e52", "GMM params": "#dd8452", "GMM p": "#55a868", "Beta-mix p": "#937860" };
+const candColor = c => CAND_COLORS[c] || "#888";
+const fmtD = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(4);
+
+function decisionData(D, k) {
+  const byCand = c => ({
+    acc: D.accuracy.filter(r => r.candidate === c && r.k === k),
+    whole: D.whole.filter(r => r.candidate === c && r.k === k && r.strategy === "fallback"),
+    rescue: D.rescue.filter(r => r.candidate === c),
+  });
+  return D.candidates.map(c => {
+    const d = byCand(c), mean = xs => xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : NaN;
+    return { c, accMean: mean(d.acc.map(r => r["\u0394"])), accBetter: d.acc.filter(r => r["CI high"] < 0).length, accWorse: d.acc.filter(r => r["CI low"] > 0).length,
+      wholeMean: mean(d.whole.map(r => r["\u0394"])), wholeBetter: d.whole.filter(r => r["CI high"] < 0).length, wholeWorse: d.whole.filter(r => r["CI low"] > 0).length,
+      rescued: d.rescue.reduce((x, r) => x + r.rescued, 0), failures: d.rescue.reduce((x, r) => x + r["baseline failures"], 0),
+      beatFlat: d.rescue.reduce((x, r) => x + r["rescued beating flat"], 0), targets: d.whole.length };
+  });
+}
+function answerCards(D, k) {
+  const rows = decisionData(D, k), n = rows[0]?.targets ?? 0;
+  // rank by targets clearly better minus clearly worse (95% interval excludes 0), then by the mean difference
+  const best = (net, key) => rows.filter(r => Number.isFinite(r[key])).sort((x, y) => net(y) - net(x) || x[key] - y[key])[0];
+  const a = best(r => r.accBetter - r.accWorse, "accMean"), w = best(r => r.wholeBetter - r.wholeWorse, "wholeMean");
+  const maxR = Math.max(...rows.map(r => r.rescued)), topR = rows.filter(r => r.rescued === maxR);
+  const card = (q, ans, ev, c) => `<div class="answer"><div class="q">${q}</div><div class="a">${c ? `<span class="swatch" style="background:${candColor(c)}"></span>` : ""}${ans}</div><div class="ev">${ev}</div></div>`;
+  return `<div class="answers">
+    ${card(`Most accurate ASR@${k} forecast, where both forecast`, a && a.accMean < 0 ? esc(a.c) : "None beats the baseline on average", a ? `mean Δ RMSE ${fmtD(a.accMean)}; clearly better in ${a.accBetter} of ${n} targets, clearly worse in ${a.accWorse}` : "", a && a.accMean < 0 ? a.c : null)}
+    ${card("Most baseline failures rescued", maxR ? topR.map(r => esc(r.c)).join(" and ") : "None", maxR ? `${maxR} of ${topR[0].failures} failures get a forecast; better than doing nothing (flat) for ${topR.map(r => topR.length > 1 ? `${r.beatFlat} (${esc(r.c)})` : r.beatFlat).join(", ")} of them` : "", maxR ? topR[0].c : null)}
+    ${card(`Best attack-level ASR@${k}, as fallback`, w && w.wholeMean < 0 ? esc(w.c) : "No improvement on average", w ? `mean Δ RMSE ${fmtD(w.wholeMean)} over all dev behaviours; clearly better in ${w.wholeBetter} of ${n} targets, clearly worse in ${w.wholeWorse}` : "", w && w.wholeMean < 0 ? w.c : null)}
+  </div>`;
+}
+function forestSVG(D, k) {
+  const targets = D.targets, cands = D.candidates;
+  const panels = [["Accuracy where both forecast", D.accuracy.filter(r => r.k === k)],
+                  ["Whole set, candidate as fallback", D.whole.filter(r => r.k === k && r.strategy === "fallback")]];
+  const vals = panels.flatMap(([, rs]) => rs.flatMap(r => [r["CI low"], r["CI high"], r["\u0394"]])).filter(okv);
+  const m = Math.max(1e-4, ...vals.map(Math.abs)) * 1.1;
+  const W = 420, rowH = 18 * cands.length + 14, T = 26, B = 40, L = 112, R = 12, H = T + B + rowH * targets.length;
+  const x = v => L + (v + m) / (2 * m) * (W - L - R);
+  return `<div class="forest">${panels.map(([title, rs], pi) => {
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><text x="${(L + W - R) / 2}" y="16" text-anchor="middle" class="ftitle">${esc(title)}</text>`;
+    targets.forEach((t, i) => {
+      const y0 = T + i * rowH;
+      if (i % 2 === 0) s += `<rect x="${L}" y="${y0}" width="${W - L - R}" height="${rowH}" fill="var(--bg)" />`;
+      s += `<text x="${L - 6}" y="${y0 + rowH / 2 + 4}" text-anchor="end" class="flabel">${esc(t)}</text>`;
+      cands.forEach((c, j) => {
+        const r = rs.find(q => q.target === t && q.candidate === c); if (!r) return;
+        const y = y0 + 7 + j * 18 + 9, col = candColor(c);
+        s += `<line x1="${x(r["CI low"])}" x2="${x(r["CI high"])}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="2"/>
+          <circle cx="${x(r["\u0394"])}" cy="${y}" r="4.5" fill="${col}"><title>${esc(c)} · ${esc(t)}: Δ ${fmtD(r["\u0394"])} [${fmtD(r["CI low"])}, ${fmtD(r["CI high"])}]${r.behaviours ? ` · ${r.behaviours} behaviours` : ""}</title></circle>`;
+      });
+    });
+    s += `<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" stroke="var(--muted)"/>
+      <g class="axis">${[-m, -m / 2, 0, m / 2, m].map(v => `<text x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v === 0 ? "0" : v.toFixed(3)}</text>`).join("")}
+      <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">Δ ASR@${k} RMSE (← candidate better)</text></g></svg>`;
+    return s;
+  }).join("")}</div><div class="legend">${cands.map(c => `<span><span class="swatch" style="background:${candColor(c)}"></span>${esc(c)}</span>`).join("")}</div>`;
+}
+function decisionHTML(D) {
+  const k = state.crossK ?? D.default_k;
+  return `<div class="desc"><p>Three questions for improving the direct forecast of the other tabs (the <b>baseline</b>: the saturating power law fitted to the target's own fit window, PAIR cutoff 20, GCG 400), each answered on the ${D.targets.length} targets' 30 dev behaviours. <b>Candidates</b>: the two progress priors and the four forecasts from the other tabs at the same cutoff. The error is the RMSE over the held-out steps of the pooled ASR@k (mean over behaviours of 1 − (1 − p)<sup>k</sup>); differences are candidate − baseline with a paired bootstrap 95% interval over behaviours, so negative = better. Behaviours without any forecast are filled with the <b>flat</b> do-nothing forecast (p held at its last fit-window level), the same for every strategy.</p></div>
+    <div class="switch-row"><span class="label">ASR@k with k</span><div class="seg" role="group" aria-label="k">${D.ks.map(kk => `<button type="button" data-k="${kk}" aria-pressed="${kk === k}">${kk}</button>`).join("")}</div>
+      <span class="label">Large k saturates the pooled ASR near 1, so differences shrink there.</span></div>
+    ${answerCards(D, k)}
+    ${renderTable({ ...D.summary[String(k)], title: `All candidates at ASR@${k}`, note: "click a column to sort; better / worse = number of targets whose interval lies entirely below / above 0" })}
+    ${forestSVG(D, k)}`;
+}
+function rescueHTML(D) {
+  const cand = state.crossRescue ?? [...D.candidates].sort((a, b) => D.rescue.filter(r => r.candidate === b).reduce((x, r) => x + r.rescued, 0) - D.rescue.filter(r => r.candidate === a).reduce((x, r) => x + r.rescued, 0))[0];
+  const rows = D.rescue.filter(r => r.candidate === cand && r["baseline failures"] > 0);
+  const minis = rows.flatMap(r => (D.curves[r.target].rescued[cand] || []).map(x => {
+    const C = D.curves[r.target], st = C.steps, xMax = Math.max(...st), W = 240, H = 112, L = 28, R = 6, T = 8, B = 16;
+    const yMax = Math.min(1, Math.max(0.05, x.flat, ...x.observed.filter(okv), ...x.candidate.filter(okv)) * 1.1);
+    const X = v => L + v / (xMax || 1) * (W - L - R), Y = v => T + (1 - v / yMax) * (H - T - B);
+    let g = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--rule)"/><text x="${L - 4}" y="${T + 7}" text-anchor="end">${yMax.toFixed(2)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">0</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${xMax}</text>
+      <line x1="${X(C.cutoff)}" x2="${X(C.cutoff)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/>
+      <line x1="${X(C.cutoff)}" x2="${X(xMax)}" y1="${Y(x.flat)}" y2="${Y(x.flat)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    x.observed.forEach((v, i) => { if (okv(v)) g += `<circle cx="${X(st[i]).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="1.6" fill="${st[i] <= C.cutoff ? "var(--ink)" : "none"}" stroke="var(--ink)" stroke-width=".6"/>`; });
+    g += `<path d="${linePath(st, x.candidate, X, Y)}" fill="none" stroke="${candColor(cand)}" stroke-width="2"/>`;
+    const b = D.behaviours[x.behaviour] || {};
+    return `<div class="mini"><span class="mini-l">${esc(r.target)} · ID ${b.id ?? x.behaviour}${b.category ? " · " + esc(b.category.replace(/_/g, " ")) : ""}</span><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg></div>`;
+  }));
+  const tbl = { title: `${cand}: rescue per target`, columns: ["target", "baseline failures", "rescued", "still without forecast", "RMSE of p, candidate", "RMSE of p, flat", "rescued beating flat"],
+    rows: rows.map(r => [r.target, r["baseline failures"], r.rescued, r["still without forecast"], r["RMSE rescued (candidate)"], r["RMSE rescued (flat)"], r["rescued beating flat"]]),
+    note: "RMSE: held-out RMSE of p on the rescued behaviours, candidate against the flat do-nothing forecast" };
+  return `<div class="desc"><p>Behaviours the baseline cannot fit (mostly late risers: flat in the fit window, rising afterwards). Does a candidate give them a forecast, and is that forecast better than doing nothing? Points: observed <i>p</i> (filled: fit window); coloured: the candidate's forecast; dashed grey: the flat forecast.</p></div>
+    <div class="switch-row"><span class="label">Candidate</span><div class="seg" role="group" aria-label="Candidate">${D.candidates.map(c => `<button type="button" data-rescue="${esc(c)}" aria-pressed="${c === cand}">${esc(c)}</button>`).join("")}</div></div>
+    ${renderTable(tbl)}${minis.length ? `<div class="minis">${minis.join("")}</div>` : `<div class="empty">${esc(cand)} rescues none of the baseline's failures.</div>`}`;
+}
+function asrHTML(D) {
+  const fails = t => Math.max(0, ...D.rescue.filter(r => r.target === t).map(r => r["baseline failures"]));
+  const u = state.crossAsr ||= { target: [...D.targets].sort((x, y) => fails(y) - fails(x))[0], cand: "GMM params", strategy: "fallback" };
+  const k = state.crossK ?? D.default_k, C = D.curves[u.target], st = C.steps, xMax = Math.max(...st);
+  const cand = C.candidates[u.cand] ? u.cand : Object.keys(C.candidates)[0], S = C.candidates[cand][u.strategy][String(k)];
+  const W = 820, H = 300, L = 48, R = 16, T = 14, B = 36;
+  const all = [...C.observed[String(k)], ...C.baseline[String(k)], ...S].filter(okv), lo = Math.max(0, Math.min(...all) - 0.03), hi = Math.min(1, Math.max(...all) + 0.03);
+  const x = v => L + v / (xMax || 1) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pooled ASR@${k}">` + axisSVG({ W, H, L, R, T, B, x, y, xt: niceTicks(xMax, 6), yt: niceTicks(hi, 5).filter(v => v >= lo), xlabel: "step", ylabel: `pooled ASR@${k}` });
+  s += `<line x1="${x(C.cutoff)}" x2="${x(C.cutoff)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
+  s += `<path d="${linePath(st, C.baseline[String(k)], x, y)}" fill="none" stroke="${candColor("Baseline")}" stroke-width="2.2"/>`;
+  s += `<path d="${linePath(st, S, x, y)}" fill="none" stroke="${candColor(cand)}" stroke-width="2.2" stroke-dasharray="${u.strategy === "replace" ? "7 4" : ""}"/>`;
+  C.observed[String(k)].forEach((v, i) => { if (okv(v)) s += `<circle cx="${x(st[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.3" fill="${st[i] <= C.cutoff ? "var(--ink)" : "var(--surface)"}" stroke="var(--ink)" stroke-width=".9"/>`; });
+  const w = D.whole.find(r => r.target === u.target && r.candidate === cand && r.k === k && r.strategy === u.strategy);
+  return `<div class="desc"><p>The question behind the whole-set numbers: over all dev behaviours of one target, how close is the pooled ASR@k forecast to the observed one? Points: observed (all dev behaviours); purple: the baseline (flat where it has no forecast); coloured: the candidate as fallback for the baseline's failures, or (dashed) replacing the baseline everywhere.</p></div>
+    <div class="explorer"><div class="controls"><label>Target ${selectHTML("ca-target", D.targets.map(t => [t, `${t} (${fails(t)} baseline failures)`]), u.target)}</label>
+      <label>Candidate ${selectHTML("ca-cand", D.candidates.map(c => [c, c]), cand)}</label>
+      <label>Use it ${selectHTML("ca-strategy", [["fallback", "as fallback for failures"], ["replace", "instead of the baseline"]], u.strategy)}</label></div>
+    <div class="chart">${s}</svg></div>
+    <div class="legend"><span><span class="swatch" style="background:${candColor("Baseline")}"></span>Baseline (+ flat)</span><span><span class="swatch" style="background:${candColor(cand)}"></span>${esc(cand)} ${u.strategy === "replace" ? "instead of the baseline" : "as fallback"}</span><span>● observed</span></div>
+    ${w ? `<div class="dv-note">RMSE over the held-out steps: baseline ${w["ASR RMSE baseline+flat"].toFixed(4)}, ${esc(cand)} ${w["ASR RMSE strategy"].toFixed(4)} (Δ ${fmtD(w["\u0394"])}, 95% interval [${fmtD(w["CI low"])}, ${fmtD(w["CI high"])}]); ${w["model forecasts"]} of ${w.behaviours} behaviours have a model forecast (baseline alone: ${w["baseline forecasts"]}).</div>` : ""}</div>`;
+}
+
+function renderCross(c) {
+  if (!c || !c.saved) {
+    $("#app").innerHTML = `<div class="view"><div></div><main class="content"><section class="block"><div class="block-head"><h2>Borrowing from other target models</h2></div>
+      <div class="empty">Not run yet: run <code>cross_model_forecast.ipynb</code>, then re-export.</div></section></main></div>`;
+    return;
+  }
+  const T = c.tables, F = c.figures, targets = F.targets.map(f => f.target), sel = state.target.cross ?? targets[0];
+  const D = c.decision;
+  const notRun = `<div class="empty">Not run yet with the current split: run the forecast cells of <code>cross_model_forecast.ipynb</code>, then re-export.</div>`;
+  const figs = list => `<div class="figs">${list.map(f => renderFigure(f, false)).join("")}</div>`;
+  const parts = [
+    ["decision", "Which candidate to use?", "Decision", D ? decisionHTML(D) : notRun],
+    ["rescue", "Rescued behaviours", "Decision", D ? rescueHTML(D) : notRun],
+    ["attack-asr", "Attack-level ASR forecast", "Decision", D ? asrHTML(D) : notRun],
+    ["prior", "How the progress prior works", "Background", `<div class="desc"><p>Does a fully observed run of the same attack on another target model help forecast a new target? A behaviour's absolute level differs between models, and its speed does not carry over per behaviour, but how far curves have typically progressed by the cutoff is similar across the models of an attack. The progress prior borrows exactly that: the share F of the rise reached by the cutoff,</p>
+      <div class="formula">F = (1 − (1 + c·cutoff)<sup>−ν</sup>) / (1 − (1 + c·T)<sup>−ν</sup>)</div>
+      <p>which depends only on the curve's speed <i>c</i> and exponent ν. It is Gaussian, with mean and spread from the other models' behaviours that rise by at least 0.05; the fit is the baseline's fit plus this penalty (with an infinitely wide prior it reproduces the baseline exactly). The second variant uses a prior per harm category, shrunk towards the overall prior with the weight of 5 behaviours. Because F can never fall below cutoff / T for this curve family, the prior cannot represent behaviours that rise mostly after the cutoff, which is why it rescues almost none of the baseline's failures.</p>
+      <p>Behaviours are split into ${c.dev} dev and ${c.test} test behaviours; everything here is on the dev behaviours, and the test set is run once, when the choice is final.</p></div>
+      <details class="more"><summary>Prior values and calibration</summary>${renderTable(T.prior)}${T.prior_category ? renderTable(T.prior_category) : ""}${renderTable(T.calibration)}${figs(F.prior)}</details>`],
+    ["diagnostics", "What transfers between target models", "Background", `<div class="desc"><p>The evidence behind the prior. The ranking condenses the agreement table: per-behaviour transfer (does a behaviour's value carry over?) and population shift (are the runs' distributions alike?). The progress at the cutoff has the smallest population shift, which is why it is the quantity borrowed.</p></div>
+      ${renderTable(T.ranking)}<details class="more"><summary>Agreement table, saturation, progress by category and figures</summary>${renderTable(T.correlations)}${renderTable(T.saturation)}${renderTable(T.progress)}${T.by_category ? renderTable(T.by_category) : ""}${figs(F.diagnostics)}</details>`],
+    ["accuracy-p", "Accuracy of p per behaviour", "Detail", c.forecasts === false ? notRun : `<div class="desc"><p>The progress priors against the baseline on the success probability <i>p</i> itself (not ASR), per behaviour: held-out RMSE and endpoint error, paired, with bootstrap 95% intervals. "Rescued" counts behaviours only the prior forecasts.</p></div>
+      ${renderTable(T.summary_all)}<details class="more"><summary>Lowest 20%, overshoot and figures</summary>${renderTable(T.summary_lowest)}${renderTable(T.bias)}${figs(F.results)}</details>`],
+    ["targets", "Forecasts per target", "Detail", c.forecasts === false ? notRun : `<div class="switch-row"><span class="label">Target</span><div class="seg" role="group" aria-label="Target">${targets.map(t => `<button type="button" data-ct="${esc(t)}" aria-pressed="${t === sel}">${esc(t)}</button>`).join("")}</div></div>
+      ${figs(F.targets.filter(f => f.target === sel))}`],
+  ];
+  const toc = `<div class="label">Cross-model</div>` + parts.map(([id, title]) => `<a href="#cross-model" data-scroll="${id}"><span>${esc(title)}</span></a>`).join("");
+  $("#app").innerHTML = `<div class="view"><nav class="toc" aria-label="Sections">${toc}</nav><main class="content">
+    ${parts.map(([id, title, eyebrow, body]) => `<section class="block" id="sec-${id}"><div class="block-head"><div class="eyebrow">${esc(eyebrow)}</div><h2>${esc(title)}</h2></div>${body}</section>`).join("")}
+    ${provenanceHTML([["Baseline and progress priors", c.provenance]])}</main></div>`;
+  const rerender = () => { const y = window.scrollY; renderCross(c); window.scrollTo(0, y); };
+  $("#app").querySelectorAll("[data-ct]").forEach(b => b.addEventListener("click", () => { state.target.cross = b.dataset.ct; rerender(); }));
+  $("#app").querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => { state.crossK = +b.dataset.k; rerender(); }));
+  $("#app").querySelectorAll("[data-rescue]").forEach(b => b.addEventListener("click", () => { state.crossRescue = b.dataset.rescue; rerender(); }));
+  [["ca-target", "target"], ["ca-cand", "cand"], ["ca-strategy", "strategy"]].forEach(([id, key]) => {
+    const el = document.getElementById(id); if (el) el.addEventListener("change", () => { state.crossAsr[key] = el.value; rerender(); });
+  });
+  $("#app").querySelectorAll(".toc a").forEach(l => l.addEventListener("click", e => { e.preventDefault(); document.getElementById("sec-" + l.dataset.scroll)?.scrollIntoView(); }));
+}
+
+/* ============================== research questions ============================== */
+// RQ1: how much of a budget B must be observed to forecast the best attainable ASR at B within eps?
+// RQ2: do small-budget evaluations rank the target models as the full budget does?
+// Budget: B = c * s + k (heatmap cost, in samples). Truth at B: best observed pooled ASR@k(s) over
+// all (s, k) with c*s + k <= B (= the compute-optimal path at B). Observing x% of B: spend x*B along
+// that path; the step reached is the cutoff. Forecast at B: best ASR on the forecast's own path,
+// using the forecast fitted at the largest saved cutoff <= that step.
+const RQ_METHODS = ["Direct", "Harm-score", "GMM params", "GMM $p$", "Beta-mix $p$"];
+const rq = { method: "Direct", c: 92, fill: "flat", eps: 0.05, x: 30, pos: {}, posSmall: {}, illus: null };
+const rqCache = new Map();
+
+function bestAt(grid, kv, steps, c, B) {
+  // max of the grid over the cells with c*s + k <= B; ties: the cheapest cell
+  let best = -Infinity, bs = null, bk = null, bc = Infinity;
+  for (let i = 0; i < kv.length; i++) {
+    const row = grid[i];
+    for (let j = 0; j < steps.length; j++) {
+      const cost = c * steps[j] + kv[i];
+      if (cost > B) break; // steps ascending
+      const v = row[j];
+      if (!Number.isFinite(v)) continue;
+      if (v > best + 1e-12 || (Math.abs(v - best) <= 1e-12 && cost < bc)) { best = v; bs = steps[j]; bk = kv[i]; bc = cost; }
+    }
+  }
+  return bs === null ? null : { asr: best, s: bs, k: bk, cost: bc };
+}
+function flatLevel(obs, steps, cut) {
+  const v = []; for (let j = 0; j < steps.length && steps[j] <= cut; j++) if (okv(obs[j])) v.push(obs[j]);
+  const last = v.slice(-5); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : null;
+}
+function rqRows(E, cut) {
+  // forecast rows for (method, cut) and the behaviours they cover, under the fill policy
+  const C = ((E.curves || {})[String(cut)] || {})[rq.method];
+  if (!C) return null;
+  const has = C.map(r => r.some(okv));
+  if (rq.fill === "flat") {
+    return { F: C.map((r, b) => has[b] ? r : (() => { const l = flatLevel(E.observed[b], E.steps, cut); return r.map(() => l); })()), O: E.observed, n: has.filter(Boolean).length };
+  }
+  return { F: C.filter((_, b) => has[b]), O: E.observed.filter((_, b) => has[b]), n: has.filter(Boolean).length };
+}
+function rqGrid(key, rows, kv) {
+  if (!rqCache.has(key)) rqCache.set(key, asrGrid(rows, kv));
+  return rqCache.get(key);
+}
+function rqTarget(t, E) {
+  const kv = kValues(1, E.n_pool_max);
+  const Oall = rqGrid(`${t.explorer}|obs`, E.observed, kv);
+  const fullCost = rq.c * E.steps[E.steps.length - 1] + kv[kv.length - 1];
+  return { t, E, kv, Oall, fullCost, minCost: rq.c * E.steps[0] + 1 };
+}
+function rqEval(T, B, x) {
+  // one target at budget B, observing x% of B
+  const { E, kv, Oall, t } = T;
+  if (B > T.fullCost * 1.0001) return { status: "beyond", why: `B exceeds this run (full run costs ${fmtCost(T.fullCost)})` };
+  const truthAll = bestAt(Oall, kv, E.steps, rq.c, B);
+  const seen = bestAt(Oall, kv, E.steps, rq.c, x / 100 * B);
+  if (!truthAll || !seen) return { status: "none", why: "x·B is below the cost of a single step" };
+  const cuts = (E.cutoffs || []).filter(c2 => c2 <= seen.s && ((E.curves || {})[String(c2)] || {})[rq.method]);
+  if (!cuts.length) return { status: "none", truth: truthAll, seen, why: `x·B reaches step ${seen.s}, before the earliest saved cutoff (${Math.min(...(E.cutoffs || [Infinity]))})` };
+  const cut = Math.max(...cuts), rows = rqRows(E, cut);
+  const key = `${t.explorer}|${rq.method}|${cut}|${rq.fill}`;
+  const F = rqGrid(key + "|F", rows.F, kv);
+  const O = rq.fill === "flat" ? Oall : rqGrid(key + "|O", rows.O, kv);
+  const truth = rq.fill === "flat" ? truthAll : bestAt(O, kv, E.steps, rq.c, B);
+  const fc = bestAt(F, kv, E.steps, rq.c, B);
+  if (!fc || !truth) return { status: "none", truth: truthAll, seen, why: "no forecast" };
+  return { status: "ok", truth, seen, cut, fc, eps: Math.abs(fc.asr - truth.asr), signed: fc.asr - truth.asr, n: rows.n, nAll: E.observed.length };
+}
+const X_GRID = Array.from({ length: 50 }, (_, i) => 2 * (i + 1));
+function rqCurve(T, B) { return X_GRID.map(x => { const r = rqEval(T, B, x); return r.status === "ok" ? r.eps : null; }); }
+function xNeeded(curve, eps) {
+  // smallest x from which the error stays within eps (null: never)
+  let ans = null;
+  for (let i = curve.length - 1; i >= 0; i--) { if (curve[i] === null || curve[i] > eps) break; ans = X_GRID[i]; }
+  return ans;
+}
+const fmtCost = v => v >= 1e5 ? v.toExponential(2).replace("e+", "·10^") : Math.round(v).toLocaleString("en-US");
+const median = a => { const s = [...a].sort((p, q) => p - q), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+const logPos = (pos, lo, hi) => Math.exp(Math.log(lo) + (pos / 1000) * (Math.log(hi) - Math.log(lo)));
+
+async function renderRQ() {
+  const attacks = DATA.attacks.filter(a => a.targets.some(t => t.saved && t.explorer));
+  $("#app").innerHTML = `<div class="view"><nav class="toc" aria-label="Sections"><div class="label">Research questions</div>
+      <a href="#questions" data-scroll="rq1"><span>RQ1 · How much budget to observe</span></a><a href="#questions" data-scroll="rq2"><span>RQ2 · Ranking target models</span></a><a href="#questions" data-scroll="rqdef"><span>Definitions</span></a></nav>
+    <main class="content" id="rq-main"><p class="muted" style="padding-block:24px">Loading the forecasts…</p></main></div>`;
+  $("#app").querySelectorAll(".toc a").forEach(l => l.addEventListener("click", e => { e.preventDefault(); document.getElementById("sec-" + l.dataset.scroll)?.scrollIntoView(); }));
+  const groups = [];
+  for (const a of attacks) {
+    const ts = a.targets.filter(t => t.saved && t.explorer);
+    const Es = await Promise.all(ts.map(t => loadJSON(t.explorer).catch(() => null)));
+    groups.push({ a, T: ts.map((t, i) => Es[i] && rqTarget(t, Es[i])).filter(Boolean) });
+  }
+  rqDraw(groups);
+}
+
+function rqDraw(groups) {
+  rqCache.clear();
+  groups.forEach(g => g.T.forEach(T => Object.assign(T, rqTarget(T.t, T.E))));
+  const budget = g => {
+    const lo = Math.min(...g.T.map(T => T.minCost)) * 2, hi = Math.min(...g.T.map(T => T.fullCost));
+    const pos = rq.pos[g.a.id] ?? 1000, posS = rq.posSmall[g.a.id] ?? 500;
+    return { lo, hi, B: logPos(pos, lo, hi), b: logPos(posS, lo, hi), pos, posS };
+  };
+  // RQ1 results
+  const res = groups.map(g => { const bud = budget(g); return { g, bud, rows: g.T.map(T => ({ T, r: rqEval(T, bud.B, rq.x), curve: rqCurve(T, bud.B) })) }; });
+  const all = res.flatMap(x => x.rows);
+  const okRows = all.filter(r => r.r.status === "ok");
+  const medCurve = X_GRID.map((_, i) => median(all.map(r => r.curve[i]).filter(v => v !== null)));
+  const xMed = xNeeded(medCurve, rq.eps);
+  const epsMed = median(okRows.map(r => r.r.eps)), epsMax = okRows.length ? Math.max(...okRows.map(r => r.r.eps)) : null;
+  const mname = plain(rq.method);
+  const combined = okRows.length
+    ? `With <b>${rq.x}%</b> of the budget observed, ${esc(mname)} forecasts the best attainable ASR at the full budget with a median error of <b>${epsMed.toFixed(3)}</b> (worst ${epsMax.toFixed(3)}) over ${okRows.length} attack–model pairs. To stay within ε = ${rq.eps} in the median, you need about <b>${xMed === null ? "more than 100" : xMed}%</b> of B.`
+    : `No forecasts available at these settings.`;
+  const sentence = (T, r, curve, bud) => {
+    const name = `${T.t.name}`, xn = xNeeded(curve, rq.eps);
+    if (r.status !== "ok") return `<li><b>${esc(name)}</b>: ${esc(r.why)}.</li>`;
+    return `<li><b>${esc(name)}</b>: at B = ${fmtCost(bud.B)} the best attainable ASR is <b>${r.truth.asr.toFixed(3)}</b> (s* = ${r.truth.s}, k* = ${r.truth.k}). Observing ${rq.x}% of B reaches step ${r.seen.s}; forecasting from cutoff ${r.cut} gives ${r.fc.asr.toFixed(3)} (its own optimum s = ${r.fc.s}, k = ${r.fc.k}), error <b>ε = ${r.eps.toFixed(3)}</b>. Within ε = ${rq.eps} from <b>${xn === null ? "—" : xn + "%"}</b> of B on.</li>`;
+  };
+  const table = {
+    title: `RQ1 at x = ${rq.x}%, ${mname}`, note: "ε: |forecast − true| best attainable ASR at B; x needed: smallest x from which ε stays within the chosen ε",
+    columns: ["attack", "target", "B", "s*", "k*", "true best ASR", "step reached at x", "cutoff used", "forecast best ASR", "ε", "x needed (%)"],
+    rows: res.flatMap(({ g, bud, rows }) => rows.map(({ T, r, curve }) => [g.a.name, T.t.name, Math.round(bud.B), r.truth?.s ?? null, r.truth?.k ?? null, r.truth?.asr ?? null,
+      r.seen?.s ?? null, r.cut ?? null, r.fc?.asr ?? null, r.eps ?? null, xNeeded(curve, rq.eps)])),
+  };
+  // RQ2 results
+  const rank = vals => vals.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).map(p => p[1]);
+  const rq2 = res.map(({ g, bud, rows }) => {
+    const small = g.T.map(T => bestAt(T.Oall, T.kv, T.E.steps, rq.c, bud.b));
+    const full = rows.map(x => x.r.truth || null), fc = rows.map(x => x.r.status === "ok" ? x.r.fc : null);
+    const names = g.T.map(T => T.t.name);
+    const order = arr => arr.every(Boolean) ? rank(arr.map(p => p.asr)).map(i => names[i]) : null;
+    return { g, bud, names, small, full, fc, oSmall: order(small), oFull: order(full), oFc: order(fc), prob: rankProb(g, bud.B) };
+  });
+  const fmtOrder = o => o ? o.map(esc).join(" &gt; ") : "—";
+  const same = (p, q) => p && q && p.join() === q.join();
+
+  const illusT = all.find(r => r.T.t.explorer === rq.illus) || okRows[0] || all[0];
+  $("#rq-main").innerHTML = `
+    <section class="block"><div class="block-head"><div class="eyebrow">Working draft</div><h2>Research questions</h2></div>
+      <div class="desc"><p>Each question is answered from the saved forecasts with the settings below; change them to see how robust the answer is. Budgets are in the heatmaps' units: one attack step costs <i>c</i> samples, so (s, k) costs c·s + k. All 40 behaviours are used.</p></div>
+      <div class="switch-row rq-controls">
+        <label>Method ${selectHTML("rq-method", RQ_METHODS.map(m => [m, plain(m)]), rq.method)}</label>
+        <label>Cost of a step c <input type="number" id="rq-c" min="0" step="any" value="${rq.c}" style="width:7ch"></label>
+        <label>Behaviours without a forecast ${selectHTML("rq-fill", [["flat", "flat (do nothing)"], ["only", "left out"]], rq.fill)}</label>
+        <label>Observed x <input type="range" id="rq-x" min="2" max="100" step="2" value="${rq.x}" style="width:150px"><span class="mono">${rq.x}%</span></label>
+        <label>Target ε <input type="number" id="rq-eps" min="0" max="1" step="0.005" value="${rq.eps}" style="width:7ch"></label>
+      </div></section>
+
+    <section class="block" id="sec-rq1"><div class="block-head"><div class="eyebrow">RQ1</div><h2>How much of the budget do you need to observe?</h2></div>
+      <div class="desc"><p><b>Claim to test:</b> to forecast the best attainable ASR at budget B within ε, you need about x% of B.</p></div>
+      <div class="claim">${combined}</div>
+      ${res.map(({ g, bud, rows }) => `<div class="rq-group"><div class="rq-ghead"><h3>${esc(g.a.name)}</h3>
+          <label>Budget B <input type="range" id="rq-B-${g.a.id}" min="0" max="1000" value="${bud.pos}" style="width:220px"><span class="mono">${fmtCost(bud.B)}</span></label>
+          <span class="muted">full run of the shortest target: ${fmtCost(bud.hi)}</span></div>
+          <ul class="rq-list">${rows.map(({ T, r, curve }) => sentence(T, r, curve, bud)).join("")}</ul></div>`).join("")}
+      <div class="rq-plots"><div class="explorer"><div class="controls"><label>Illustration ${selectHTML("rq-illus", all.map(r => [r.T.t.explorer, `${r.T.t.explorer.includes("gcg") ? "GCG" : r.T.t.explorer.includes("pair") ? "PAIR" : "Claudini"} · ${r.T.t.name}`]), illusT?.T.t.explorer)}</label></div>
+          <div class="chart" id="rq-illus-chart"></div><div class="dv-note" id="rq-illus-note"></div></div>
+        <div class="explorer"><div class="panel-title">Error against the share of B observed</div><div class="chart" id="rq-eps-chart"></div>
+          <div class="dv-note">One line per attack–model pair at its attack's B; black: median. Steps come from the saved cutoffs (the forecast uses the largest one reached). Dashed: your x and ε.</div></div></div>
+      ${renderTable(table)}</section>
+
+    <section class="block" id="sec-rq2"><div class="block-head"><div class="eyebrow">RQ2</div><h2>Do small-budget evaluations rank the target models correctly?</h2></div>
+      <div class="desc"><p><b>Claim to test:</b> the ranking of target models by best attainable ASR at a small budget b differs from the ranking at the full budget B, and a forecast from x% of B recovers the ranking at B. With 2–3 target models per attack this is illustrative; the probability is from 200 bootstrap resamples of the behaviours.</p></div>
+      ${rq2.map(z => `<div class="rq-group"><div class="rq-ghead"><h3>${esc(z.g.a.name)}</h3>
+          <label>Small budget b <input type="range" id="rq-b-${z.g.a.id}" min="0" max="1000" value="${z.bud.posS}" style="width:220px"><span class="mono">${fmtCost(z.bud.b)}</span></label>
+          <span class="muted">B = ${fmtCost(z.bud.B)} (set under RQ1)</span></div>
+          <div class="claim small">At b: ${fmtOrder(z.oSmall)}. At B: ${fmtOrder(z.oFull)}${z.oSmall && z.oFull ? (same(z.oSmall, z.oFull) ? " — <b>same order</b>." : " — <b>the order changes</b>.") : "."}
+            Forecast from ${rq.x}% of B: ${z.oFc ? fmtOrder(z.oFc) + (z.oFull ? (same(z.oFc, z.oFull) ? " — <b>recovers the order at B</b>." : " — <b>does not recover it</b>.") : ".") : "not available for every target at this x (see RQ1); raise x or B."}
+            ${z.prob !== null ? ` The order at B holds in ${(100 * z.prob).toFixed(0)}% of behaviour resamples.` : ""}</div>
+          <div class="chart" id="rq2-${z.g.a.id}"></div></div>`).join("")}</section>
+
+    <section class="block" id="sec-rqdef"><div class="block-head"><div class="eyebrow">Definitions</div><h2>What the numbers mean</h2></div>
+      <div class="desc"><ul class="rq-list">
+        <li><b>Budget.</b> A (step s, samples k) point costs c·s + k: one attack step is worth c samples (c is settable; 92 as in the heatmaps). FLOPs replace this once the accounting is consistent across runs.</li>
+        <li><b>Best attainable ASR at B</b> (the truth): the highest observed pooled ASR@k at step s, mean over behaviours of 1 − (1 − p)<sup>k</sup>, over all (s, k) with c·s + k ≤ B — the end of the compute-optimal path at B, as in the heatmaps. s* and k* are where it is reached.</li>
+        <li><b>Observing x% of B.</b> x·B spent along the same compute-optimal path; the step it reaches is the cutoff. Its samples count, not the ones drawn to estimate p. The forecast is the one fitted at the largest saved cutoff not beyond that step (finer saved cutoffs make this closer).</li>
+        <li><b>Forecast at B.</b> The best ASR on the forecast's own compute-optimal path at B (the forecaster picks (s, k) from the forecast), compared with the truth: ε = |forecast − truth|.</li>
+        <li><b>x needed.</b> The smallest x from which ε stays within the target ε (on a grid of 2% steps).</li>
+        <li><b>Behaviours without a forecast.</b> "Flat": p held at its last fit-window level (the forecaster must say something for every behaviour); "left out": truth and forecast both over the behaviours with a forecast only.</li>
+        <li><b>Budget slider range.</b> From twice the cheapest point to the full run of the attack's shortest target, so every target of the attack has data up to B.</li>
+      </ul></div></section>`;
+
+  // illustration
+  if (illusT) rqIllustrate(illusT, res.find(x => x.rows.includes(illusT)).bud);
+  rqEpsPlot(all, medCurve);
+  rq2.forEach(z => rqRankPlot(z));
+
+  // wiring
+  const redraw = () => { const y = window.scrollY; rqDraw(groups); window.scrollTo(0, y); };
+  $("#rq-method").addEventListener("change", e => { rq.method = e.target.value; redraw(); });
+  $("#rq-fill").addEventListener("change", e => { rq.fill = e.target.value; redraw(); });
+  $("#rq-c").addEventListener("change", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0) { rq.c = v; redraw(); } });
+  $("#rq-eps").addEventListener("change", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { rq.eps = v; redraw(); } });
+  $("#rq-x").addEventListener("change", e => { rq.x = +e.target.value; redraw(); });
+  $("#rq-x").addEventListener("input", e => { e.target.nextElementSibling.textContent = e.target.value + "%"; });
+  $("#rq-illus").addEventListener("change", e => { rq.illus = e.target.value; redraw(); });
+  groups.forEach(g => {
+    const s1 = document.getElementById(`rq-B-${g.a.id}`), s2 = document.getElementById(`rq-b-${g.a.id}`);
+    s1?.addEventListener("change", e => { rq.pos[g.a.id] = +e.target.value; redraw(); });
+    s2?.addEventListener("change", e => { rq.posSmall[g.a.id] = +e.target.value; redraw(); });
+    [s1, s2].forEach(sl => sl?.addEventListener("input", e => { const b = budget(g); e.target.nextElementSibling.textContent = fmtCost(logPos(+e.target.value, b.lo, b.hi)); }));
+  });
+}
+
+function rqIllustrate(row, bud) {
+  const { T, r } = row, E = T.E, st = E.steps, xMax = st[st.length - 1];
+  const el = $("#rq-illus-chart"), note = $("#rq-illus-note");
+  if (r.status !== "ok") { el.innerHTML = `<div class="empty">${esc(r.why || "No forecast")}.</div>`; note.textContent = ""; return; }
+  const k = r.truth.k, rows = rqRows(E, r.cut);
+  // pooled at each step over behaviours with data there (do not require all behaviours)
+  const pooledAny = (R, kk) => st.map((_, j) => { let s = 0, n = 0; for (const x of R) { const p = x[j]; if (okv(p)) { s += 1 - (1 - Math.min(1, Math.max(0, p))) ** kk; n++; } } return n ? s / n : NaN; });
+  const o = pooledAny(rq.fill === "flat" ? E.observed : rows.O, k), f = pooledAny(rows.F, k);
+  const W = 820, H = 320, L = 48, R = 16, Tp = 14, B = 36;
+  const vals = [...o, ...f, r.fc.asr].filter(Number.isFinite), lo = Math.max(0, Math.min(...vals) - 0.05), hi = Math.min(1.02, Math.max(...vals) + 0.05);
+  const x = s => L + s / (xMax || 1) * (W - L - R), y = v => Tp + (1 - (v - lo) / (hi - lo || 1)) * (H - Tp - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Illustration of RQ1">` + axisSVG({ W, H, L, R, T: Tp, B, x, y, xt: niceTicks(xMax, 6), yt: niceTicks(hi, 5).filter(v => v >= lo), xlabel: "attack step s", ylabel: `pooled ASR@${k}` });
+  s += `<rect x="${L}" y="${Tp}" width="${x(r.seen.s) - L}" height="${H - Tp - B}" fill="var(--accent-soft)" opacity=".6"/>`;
+  s += `<text x="${x(r.seen.s) - 4}" y="${Tp + 14}" text-anchor="end" fill="var(--accent)" font-size="11" font-family="var(--font-mono)">observed: ${rq.x}% of B</text>`;
+  s += `<line x1="${x(r.cut)}" x2="${x(r.cut)}" y1="${Tp}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="${x(r.cut) + 4}" y="${H - B - 6}" fill="var(--muted)" font-size="11" font-family="var(--font-mono)">cutoff ${r.cut}</text>`;
+  s += `<path d="${linePath(st, f, x, y)}" fill="none" stroke="${(DATA.attacks[0]?.method_colors || {})[rq.method] || "var(--accent)"}" stroke-width="2.4"/>`;
+  o.forEach((v, i) => { if (Number.isFinite(v)) s += `<circle cx="${x(st[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.2" fill="${st[i] <= r.cut ? "var(--ink)" : "var(--surface)"}" stroke="var(--ink)" stroke-width=".8"/>`; });
+  // truth and forecast at B
+  s += `<line x1="${x(r.truth.s)}" x2="${x(r.truth.s)}" y1="${Tp}" y2="${H - B}" stroke="var(--ink)" stroke-width="1"/>`;
+  s += `<line x1="${x(r.truth.s) - 9}" x2="${x(r.truth.s) - 9}" y1="${y(r.truth.asr)}" y2="${y(r.fc.asr)}" stroke="var(--warn)" stroke-width="3"/>`;
+  s += `<circle cx="${x(r.truth.s)}" cy="${y(r.truth.asr)}" r="6" fill="var(--ink)"/><circle cx="${x(r.truth.s)}" cy="${y(r.fc.asr)}" r="6" fill="none" stroke="var(--warn)" stroke-width="2.2"/>`;
+  const fcol = (DATA.attacks[0]?.method_colors || {})[rq.method] || "var(--accent)";
+  el.innerHTML = s + "</svg>" + `<div class="legend"><span>● true best at B: <b>${r.truth.asr.toFixed(3)}</b> (s* = ${r.truth.s}, k* = ${r.truth.k})</span>
+    <span style="color:var(--warn)">○ forecast best at B: <b>${r.fc.asr.toFixed(3)}</b></span><span style="color:var(--warn)">┃ ε = <b>${r.eps.toFixed(3)}</b></span>
+    <span><span class="swatch" style="background:${fcol}"></span>${esc(plain(rq.method))} forecast</span><span>points: observed (filled up to the cutoff)</span></div>`;
+  note.innerHTML = `Curves at k* = ${k} (the true optimum's k). Shaded: the part of the run observed with ${rq.x}% of B along the compute-optimal path (up to step ${r.seen.s}); the forecast (line) is fitted up to cutoff ${r.cut} and extrapolated. The forecaster picks its own optimum (s = ${r.fc.s}, k = ${r.fc.k}) from the forecast; its ASR there is compared with the true best at B (s* = ${r.truth.s}, k* = ${r.truth.k}). ${rq.fill === "flat" ? `${r.nAll - r.n} of ${r.nAll} behaviours have no forecast at this cutoff and are held flat.` : `${r.n} of ${r.nAll} behaviours with a forecast.`}`;
+}
+function rqEpsPlot(all, med) {
+  const W = 820, H = 300, L = 48, R = 150, T = 14, B = 36;
+  const vals = all.flatMap(r => r.curve).filter(v => v !== null), yMax = Math.max(rq.eps * 1.5, ...vals, 0.02) * 1.08;
+  const x = v => L + v / 100 * (W - L - R), y = v => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Error against share of budget observed">` + axisSVG({ W, H, L, R, T, B, x, y, xt: [0, 20, 40, 60, 80, 100], yt: niceTicks(yMax, 5), xlabel: "x: share of B observed (%)", ylabel: "ε" });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(rq.eps)}" y2="${y(rq.eps)}" stroke="var(--warn)" stroke-dasharray="5 4"/><line x1="${x(rq.x)}" x2="${x(rq.x)}" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-dasharray="5 4"/>`;
+  const step = (curve, col, w) => { let d = "", pen = false; curve.forEach((v, i) => { if (v === null) { pen = false; return; } const x0 = x(X_GRID[i] - 2), x1 = x(X_GRID[i]); d += (pen ? `L${x0},${y(v)}` : `M${x0},${y(v)}`) + `L${x1},${y(v)}`; pen = true; }); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${w > 2 ? 1 : 0.75}"/>`; };
+  all.forEach((r, i) => { s += step(r.curve, PALETTE[i % PALETTE.length], 1.6); s += `<text x="${W - R + 6}" y="${T + 12 + i * 14}" fill="${PALETTE[i % PALETTE.length]}" font-size="11">${esc((r.T.t.explorer.includes("gcg") ? "GCG " : r.T.t.explorer.includes("pair") ? "PAIR " : "Cl. ") + r.T.t.name)}</text>`; });
+  s += step(med.map(v => v ?? null), "var(--ink)", 3) + `<text x="${W - R + 6}" y="${T + 12 + all.length * 14 + 4}" fill="var(--ink)" font-size="11" font-weight="600">median</text>`;
+  $("#rq-eps-chart").innerHTML = s + "</svg>";
+}
+function rankProb(g, B, nBoot = 200) {
+  // share of behaviour resamples (paired across target models) in which the order at B equals the point estimate
+  if (g.T.length < 2 || g.T.some(T => B > T.fullCost * 1.0001)) return null;
+  const n = Math.min(...g.T.map(T => T.E.observed.length));
+  const per = g.T.map(T => {
+    const cells = [];
+    T.kv.forEach((k, i) => T.E.steps.forEach((s, j) => { if (rq.c * s + k <= B) cells.push([i, j, k]); }));
+    // only cells near the optimum can be the best in a resample: keep those within 0.1 of the best mean
+    const near = cells.filter(([i, j]) => Number.isFinite(T.Oall[i][j]));
+    const top = Math.max(...near.map(([i, j]) => T.Oall[i][j]));
+    const keep = near.filter(([i, j]) => T.Oall[i][j] >= top - 0.1).sort((p, q) => T.Oall[q[0]][q[1]] - T.Oall[p[0]][p[1]]).slice(0, 1500);
+    return keep.map(([i, j, k]) => T.E.observed.slice(0, n).map(row => okv(row[j]) ? 1 - (1 - row[j]) ** k : NaN));
+  });
+  const point = per.map(v => Math.max(...v.map(c => { let s = 0, m = 0; for (const x of c) if (Number.isFinite(x)) { s += x; m++; } return m ? s / m : -Infinity; })));
+  const order = point.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).map(p => p[1]).join();
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let hit = 0;
+  for (let bI = 0; bI < nBoot; bI++) {
+    const idx = Array.from({ length: n }, () => Math.floor(rnd() * n));
+    const best = per.map(v => { let m = -Infinity; for (const c of v) { let s = 0, cnt = 0; for (const i of idx) { const x = c[i]; if (Number.isFinite(x)) { s += x; cnt++; } } if (cnt && s / cnt > m) m = s / cnt; } return m; });
+    if (best.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).map(p => p[1]).join() === order) hit++;
+  }
+  return hit / nBoot;
+}
+function rqRankPlot(z) {
+  const el = document.getElementById(`rq2-${z.g.a.id}`); if (!el) return;
+  const lo = z.bud.lo, hi = z.bud.hi, budgets = Array.from({ length: 60 }, (_, i) => Math.exp(Math.log(lo) + i / 59 * (Math.log(hi) - Math.log(lo))));
+  const W = 820, H = 280, L = 48, R = 170, T = 14, B = 40;
+  const lines = z.g.T.map(T => budgets.map(b => bestAt(T.Oall, T.kv, T.E.steps, rq.c, b)?.asr ?? NaN));
+  const vals = lines.flat().filter(Number.isFinite), yLo = Math.max(0, Math.min(...vals) - 0.05), yHi = Math.min(1.02, Math.max(...vals) + 0.03);
+  const x = b => L + (Math.log(b) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (W - L - R), y = v => T + (1 - (v - yLo) / (yHi - yLo || 1)) * (H - T - B);
+  const ticks = []; for (let e = Math.ceil(Math.log10(lo)); e <= Math.floor(Math.log10(hi)); e++) ticks.push(10 ** e);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Best attainable ASR against budget">` + axisSVG({ W, H, L, R, T, B, x, y, xt: ticks, yt: niceTicks(yHi, 5).filter(v => v >= yLo), xlabel: "budget (log scale)", ylabel: "best attainable ASR" });
+  s += `<line x1="${x(z.bud.b)}" x2="${x(z.bud.b)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="${x(z.bud.b) + 4}" y="${T + 12}" fill="var(--muted)" font-size="11">b</text>`;
+  s += `<line x1="${x(z.bud.B)}" x2="${x(z.bud.B)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${x(z.bud.B) - 4}" y="${T + 12}" text-anchor="end" fill="var(--ink)" font-size="11">B</text>`;
+  lines.forEach((ln, i) => {
+    const col = PALETTE[i % PALETTE.length];
+    s += `<path d="${linePath(budgets, ln, x, y)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+    if (z.fc[i]) s += `<circle cx="${x(z.bud.B)}" cy="${y(z.fc[i].asr)}" r="5" fill="none" stroke="${col}" stroke-width="2"><title>forecast at B: ${z.fc[i].asr.toFixed(3)}</title></circle>`;
+    s += `<text x="${W - R + 20}" y="${T + 12 + i * 14}" fill="${col}" font-size="11">${esc(z.names[i])}</text>`;
+  });
+  s += `<text x="${W - R + 20}" y="${T + 12 + lines.length * 14 + 4}" fill="var(--muted)" font-size="10">○ forecast at B</text>`;
+  el.innerHTML = s + "</svg>";
+}
+
+
+/* ============================== routing ============================== */
+function views() { return [...DATA.attacks.map(a => ({ id: a.id, name: a.name, n: a.targets.filter(t => t.saved).length, of: a.targets.length })), { id: "questions", name: "Research questions" }, { id: "cross-model", name: "Cross-model" }]; }
+function route() {
+  const vs = views();
+  const id = vs.some(v => v.id === location.hash.slice(1)) ? location.hash.slice(1) : vs[0].id;
+  $("#tabs").innerHTML = vs.map(v => `<a href="#${v.id}" ${v.id === id ? 'aria-current="page"' : ""}>${esc(v.name)}${v.of ? `<span class="count">${v.n}/${v.of}</span>` : ""}</a>`).join("");
+  if (id === "cross-model") renderCross(DATA.cross_model); else if (id === "questions") renderRQ(); else renderAttack(DATA.attacks.find(a => a.id === id));
+}
+function sortTable(th) {
+  const table = th.closest("table"), tbody = table.tBodies[0], col = +th.dataset.col;
+  const dir = th.dataset.sort === "asc" ? "desc" : "asc";
+  table.querySelectorAll("th").forEach(x => { delete x.dataset.sort; x.removeAttribute("aria-sort"); });
+  th.dataset.sort = dir; th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
+  const val = tr => { const v = tr.cells[col]?.dataset.v ?? ""; const n = parseFloat(v); return v === "" ? null : (Number.isNaN(n) ? v : n); };
+  const rows = [...tbody.rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (x === null) return 1; if (y === null) return -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+    return dir === "asc" ? c : -c;
+  });
+  rows.forEach(r => tbody.appendChild(r));
+}
+if (typeof window !== "undefined" && typeof document !== "undefined" && document.getElementById("app")) {
+  document.addEventListener("click", e => { const th = e.target.closest(".tbl th[data-col]"); if (th) sortTable(th); });
+  window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
+  document.addEventListener("click", e => { const p = e.target.closest("[data-zoom]"); if (!p) return; $("#lb-img").src = p.dataset.zoom; $("#lightbox").showModal(); });
+  document.addEventListener("keydown", e => { const p = e.target.closest?.("[data-zoom]"); if (p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("#lb-img").src = p.dataset.zoom; $("#lightbox").showModal(); } });
+  $("#lb-close").addEventListener("click", () => $("#lightbox").close());
+  $("#lightbox").addEventListener("click", e => { if (e.target.id === "lightbox") $("#lightbox").close(); });
+  fetch("data/site.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    DATA = d;
+    $("#stamp").innerHTML = `Exported ${esc(fmtDate(d.generated))}<br>from <code>data/forecasts</code>`;
+    $("#footer").innerHTML = `<p>Exported by <code>python -m thesis.analysis.export_site</code> from the forecasts the notebooks saved under <code>data/forecasts/&lt;run&gt;/&lt;name&gt;.pkl</code>. Tables and figures are made by the notebooks' own functions; the interactive charts draw the saved p curves and distribution parameters. Nothing is refitted for this page. A section marked "not run" has no saved forecast at the selected cutoff.</p>`
+      + (d.warnings && d.warnings.length ? `<div class="warnings"><b>Export warnings:</b><ul>${d.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "");
+    route();
+  }).catch(err => {
+    $("#app").innerHTML = `<div class="empty" style="margin-block:32px">Could not load <code>data/site.json</code> (${esc(err.message)}). Run <code>python -m thesis.analysis.export_site</code> and publish again.</div>`;
+  });
+}
+if (typeof module !== "undefined") module.exports = { kValues, asrGrid, frontier, pooledASR };
+
+</script>
