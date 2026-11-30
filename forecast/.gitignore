@@ -1,0 +1,17 @@
+# Local environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+*.tmp
+
+# Large inputs that are downloaded separately (see data/scores/README.md upstream)
+data/scores/
+data/forecasting_npy/
+
+# Generated output
+plots/
+notebooks/plots/
+site/pdf/
+submission/
+submission.zip

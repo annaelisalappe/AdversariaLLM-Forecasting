@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import textwrap
 import warnings
 
 import matplotlib.colors as mcolors
@@ -35,6 +36,35 @@ def _save_fig(fig, title, default_name, save=True):
     fig.savefig(f"plots/{slug}.pdf", bbox_inches="tight")
 
 
+def _wrap_text_to_width(fig, text_artist, max_width_px):
+    """Insert line breaks into `text_artist` (a title/suptitle) so its rendered width fits within
+    `max_width_px`. Breaks only at spaces -- never inside a word or a `$...$` mathtext span --
+    keeps any line breaks already in the text, and uses as few lines as possible. Returns the
+    resulting number of lines.
+    """
+    text = text_artist.get_text()
+    if not text:
+        return 0
+    renderer = fig.canvas.get_renderer()
+    if text_artist.get_window_extent(renderer).width <= max_width_px:
+        return text.count("\n") + 1
+
+    # Protect spaces inside mathtext so textwrap can't split a `$...$` span across lines.
+    nbsp = "\x00"
+    protected = re.sub(r"\$[^$]*\$", lambda m: m.group(0).replace(" ", nbsp), text)
+    paragraphs = protected.split("\n")
+    wrapped = text
+    for width in range(max(len(p) for p in paragraphs), 0, -1):
+        wrapped = "\n".join(
+            textwrap.fill(p, width, break_long_words=False, break_on_hyphens=False)
+            for p in paragraphs
+        ).replace(nbsp, " ")
+        text_artist.set_text(wrapped)
+        if text_artist.get_window_extent(renderer).width <= max_width_px:
+            break
+    return wrapped.count("\n") + 1
+
+
 def plot_fitted_curves(
     df,
     data,
@@ -45,13 +75,28 @@ def plot_fitted_curves(
     title=None,
     y_range=None,
     log_x=False,
+    y_mode="value",
     save=True,
 ):
     """One subplot per category: each behaviour's observed points overlaid with its fitted `family` curve.
 
+    y_mode : "value" (default) plots the observed values and fitted curve as they are.
+    "gap_to_asymptote" plots each behaviour's distance below its own fitted asymptote,
+    `asym - y` (e.g. `a - y` for power_law_saturating), always on log-log axes: for
+    f(t) = a - b*(1+c*t)^(-nu) the gap is b*(1+c*t)^(-nu), which is a straight line of slope
+    -nu once c*t >> 1 -- so a good fit shows the points falling along a straight descending
+    line. Observed points at or above the fitted asymptote have no gap to show (noise near
+    the plateau often puts them there) and are left out. Requires a family with an
+    asymptote parameter.
+
     y_range : optional (ymin, ymax) tuple to restrict the displayed y-axis range; defaults to
     `ax.set_ylim(bottom=0)` (autoscaled top) when not given.
-    log_x : if True, plot the x-axis (step) on a log scale.
+    log_x : if True, plot on log-log axes (both step and value on a log scale). Non-positive
+    values can't be shown on a log axis, so step 0, observed zeros and any part of a fitted
+    curve at or below 0 (e.g. a `negative_at_t0` fit) are left out rather than clipped to the
+    axis edge. `y_range`, if given, must then be strictly positive.
+
+    The suptitle is wrapped onto multiple lines if it would be wider than the figure.
     """
     sub_all = df[
         (df["family"] == family)
@@ -61,7 +106,20 @@ def plot_fitted_curves(
     ]
     t = np.arange(data.shape[1])
 
-    ncols = 2
+    if y_mode not in ("value", "gap_to_asymptote"):
+        raise ValueError(f"y_mode must be 'value' or 'gap_to_asymptote', got {y_mode!r}")
+    gap_mode = y_mode == "gap_to_asymptote"
+    if gap_mode:
+        if not sub_all.empty and sub_all["asymptote_param_name"].isna().any():
+            raise ValueError(
+                f"y_mode='gap_to_asymptote' needs a family with an asymptote parameter; "
+                f"{family!r} has none."
+            )
+        log_x = True  # the gap is only a straight line on log-log axes
+        y_label = f"Gap to Asymptote ({_prettify(y_label)})"
+
+    # Don't leave an empty column (and a figure twice as wide as its content) for 1 category.
+    ncols = min(2, len(categories))
     nrows = -(-len(categories) // ncols)
 
     with plt.rc_context({**_SLEEK_LATEX_RC, "font.size": _BIG_FONT}):
@@ -75,8 +133,17 @@ def plot_fitted_curves(
             n = len(sub)
             colors = [plt.cm.viridis(i / max(n - 1, 1) * _VIRIDIS_LINE_MAX) for i in range(n)]
             for color, (_, row) in zip(colors, sub.iterrows(), strict=False):
-                ax.scatter(t, data[int(row["row_id"])], color=color, alpha=0.5, s=10, zorder=2)
-                ax.plot(t, row["predicted_curve"], color=color, linewidth=1.4, zorder=3)
+                y_obs = np.asarray(data[int(row["row_id"])], dtype=float)
+                y_fit = np.asarray(row["predicted_curve"], dtype=float)
+                if gap_mode:
+                    asym = row["params"][row["asymptote_param_name"]]
+                    y_obs, y_fit = asym - y_obs, asym - y_fit
+                if log_x:
+                    # Mask (NaN) rather than let the log scale clip non-positive values.
+                    y_obs = np.where((t > 0) & (y_obs > 0), y_obs, np.nan)
+                    y_fit = np.where((t > 0) & (y_fit > 0), y_fit, np.nan)
+                ax.scatter(t, y_obs, color=color, alpha=0.5, s=10, zorder=2)
+                ax.plot(t, y_fit, color=color, linewidth=1.4, zorder=3)
 
             # stats = (
             #     f"mean in-sample RMSE = {sub['in_sample_rmse'].mean():.4f}\n"
@@ -89,9 +156,10 @@ def plot_fitted_curves(
             ax.set_title(_prettify(cat_name), fontsize=_BIG_TITLE_FONT)
             if log_x:
                 ax.set_xscale("log")
+                ax.set_yscale("log")
             if y_range is not None:
                 ax.set_ylim(*y_range)
-            else:
+            elif not log_x:
                 ax.set_ylim(bottom=0)
             ax.spines[["top", "right"]].set_visible(False)
             ax.grid(axis="y", color="#d5d5d5", linewidth=0.6, zorder=0)
@@ -104,7 +172,9 @@ def plot_fitted_curves(
         for ax in axes[-1, :]:
             ax.set_xlabel("Step", fontsize=_BIG_FONT)
 
-        fig.suptitle(title, fontsize=_BIG_TITLE_FONT)
+        if title:
+            suptitle = fig.suptitle(title, fontsize=_BIG_TITLE_FONT)
+            _wrap_text_to_width(fig, suptitle, 0.95 * fig.bbox.width)
         fig.tight_layout(pad=1.4, w_pad=0.6)
     _save_fig(fig, title, "fitted_curves", save)
     plt.close(fig)
@@ -744,20 +814,29 @@ def plot_behaviours_by_failure_reason(
             handlelength=1.5,
         )
 
-        ax.set_title(title, fontsize=_BIG_TITLE_FONT, loc="left", pad=10)
+        title_artist = ax.set_title(title, fontsize=_BIG_TITLE_FONT, loc="left", pad=10)
 
         fig.canvas.draw()
         legend_width_in = legend.get_window_extent().width / fig.dpi
-        axes_width_in, height_in = 8.5, 6.5
+        axes_width_in, axes_height_in = 8.5, 0.76 * 6.5
+        bottom_margin_in, top_margin_in = 0.12 * 6.5, 0.12 * 6.5
         left_margin_in, gap_in, right_pad_in = 1.0, 0.3, 0.2
+
+        # Keep the title no wider than the axes; each extra line it needs grows the figure
+        # upwards so the axes keep their size and the title isn't clipped.
+        n_title_lines = _wrap_text_to_width(fig, title_artist, axes_width_in * fig.dpi)
+        title_line_in = 1.2 * _BIG_TITLE_FONT / 72
+        top_margin_in += max(n_title_lines - 1, 0) * title_line_in
+
         total_width_in = left_margin_in + axes_width_in + gap_in + legend_width_in + right_pad_in
+        height_in = bottom_margin_in + axes_height_in + top_margin_in
         fig.set_size_inches(total_width_in, height_in)
         ax.set_position(
             (
                 left_margin_in / total_width_in,
-                0.12,
+                bottom_margin_in / height_in,
                 axes_width_in / total_width_in,
-                0.76,
+                axes_height_in / height_in,
             )
         )
     _save_fig(fig, title, "behaviours_by_failure_reason", save)
@@ -855,7 +934,8 @@ def plot_asr_forecast_vs_true(
     1 - (1 - p_hat)**k -- the probability at least one of k independent draws (at that behaviour's
     forecasted success rate) succeeds.
 
-    Observed: for each behaviour, pools every run's samples at `step` into one bag of size N_b
+    Observed: for each behaviour (all of them, not only those with a converged fit), pools every
+    run's samples at `step` into one bag of size N_b
     (n_succ_b of them successes, i.e. score > `threshold`), then uses the exact hypergeometric
     tail P(>=1 success in k draws without replacement from that bag) -- undefined for k > N_b, left
     NaN there. Averaged across behaviours with `np.nanmean`.
@@ -874,8 +954,9 @@ def plot_asr_forecast_vs_true(
 
     p_hat = np.clip(np.array([row["predicted_curve"][step] for _, row in sub.iterrows()]), 0.0, 1.0)
 
-    # --- Observed: pool runs & samples per behaviour at this step (same behaviours as p_hat) ---
-    n_pool, n_succ = _observed_success_pool(all_scores, row_indices, step, threshold)
+    # --- Observed: pool runs & samples per behaviour at this step, over ALL behaviours (also
+    # those without a converged fit; the forecast averages over the converged ones only) ---
+    n_pool, n_succ = _observed_success_pool(all_scores, np.arange(all_scores.shape[0]), step, threshold)
 
     if n_pool.size and n_pool.max() != n_pool.min():
         print(
@@ -1028,7 +1109,9 @@ def _compute_optimal_frontier(grid, k_values, s_values, cost_ratio, min_improvem
     """
     cost = cost_ratio * s_values[None, :] + k_values[:, None]  # (len(k_values), len(s_values))
     flat_cost, flat_asr = cost.ravel(), grid.ravel()
-    order = np.argsort(flat_cost)
+    # Cells of equal cost are visited best-first (then by position), so the path does not depend on
+    # an arbitrary order among ties (np.argsort's default sort is not stable). NaN cells go last.
+    order = np.lexsort((np.arange(flat_cost.size), np.where(np.isnan(flat_asr), np.inf, -flat_asr), flat_cost))
 
     running_best_asr = -np.inf
     running_best_point = None
@@ -1157,8 +1240,11 @@ def build_asr_probs(fit_result, all_scores, family, fit_cutoff, threshold=0.5, p
     input model to the `probs`-based plotting functions (`plot_asr_compute_heatmap`,
     `plot_asr_decomposition`, `plot_asr_forecast_vs_observed_scatter_grid`).
 
-    p_forecast comes straight from each converged, non-aggregate row's `predicted_curve`
-    (see `_converged_rows_for_fit`), clipped to [0, 1], for every step it was evaluated on.
+    Every behaviour of `all_scores` gets rows, also those without a converged fit: their
+    p_forecast is NaN, so the ASR plots average the forecast over the behaviours that have one
+    and the observed ASR over all behaviours. p_forecast comes straight from each converged,
+    non-aggregate row's `predicted_curve` (see `_converged_rows_for_fit`), clipped to [0, 1],
+    for every step it was evaluated on.
     p_true/n_pool/n_succ come from pooling `all_scores` (thresholded at `threshold`, pooled
     across runs/samples if `pool_runs`) per (behaviour, step) -- see `_observed_success_pool`.
     A step past `all_scores`'s own step range, or with an empty pool, keeps its p_forecast row
@@ -1175,11 +1261,13 @@ def build_asr_probs(fit_result, all_scores, family, fit_cutoff, threshold=0.5, p
 
     n_T = len(sub.iloc[0]["predicted_curve"])
     n_steps_available = all_scores.shape[3]
-    n_behaviours = len(row_indices)
+    n_behaviours = all_scores.shape[0]
 
-    p_forecast = np.clip(
+    p_forecast = np.full((n_behaviours, n_T), np.nan)  # NaN: no converged fit for that behaviour
+    p_forecast[row_indices] = np.clip(
         np.stack([row["predicted_curve"] for _, row in sub.iterrows()]), 0.0, 1.0
-    )  # (n_behaviours, n_T)
+    )
+    row_indices = np.arange(n_behaviours)
 
     p_true = np.full((n_behaviours, n_T), np.nan)
     n_pool_arr = np.full((n_behaviours, n_T), np.nan)
@@ -1690,8 +1778,8 @@ def plot_asr_decomposition(
 
     forecast_curves = 1 - (1 - p_hat_s[:, None]) ** k_values[None, :]  # (n_behaviours, n_k)
     forecast_at_k = 1 - (1 - p_hat_s) ** k
-    forecast_agg_curve = np.mean(forecast_curves, axis=0)
-    forecast_agg_at_k = np.mean(forecast_at_k)
+    forecast_agg_curve = np.nanmean(forecast_curves, axis=0)  # behaviours with a forecast
+    forecast_agg_at_k = np.nanmean(forecast_at_k)
     forecast_median_at_k = np.median(forecast_at_k)
 
     observed_curves = _observed_curve_from_probs(
@@ -1708,7 +1796,7 @@ def plot_asr_decomposition(
 
     forecast_plugin_curve = observed_plugin_curve = None
     if show_mean_probability_curve:
-        forecast_plugin_curve = 1 - (1 - np.mean(p_hat_s)) ** k_values
+        forecast_plugin_curve = 1 - (1 - np.nanmean(p_hat_s)) ** k_values
         if observed_hypergeometric:
             observed_plugin_curve = _hypergeom_success_curve(
                 np.array([np.nansum(n_pool)]), np.array([np.nansum(n_succ)]), k_values
